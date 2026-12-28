@@ -429,6 +429,10 @@
   gap: 10px;
 }
 
+.on-lobby-footer button {
+  touch-action: manipulation;
+}
+
 /* === PARTIDA AO VIVO === */
 .on-match-root {
   position: fixed;
@@ -800,7 +804,8 @@
   .on-lobby-footer {
     position: sticky;
     bottom: max(8px, var(--sab));
-    z-index: 10;
+    z-index: 25;
+    background: rgba(8, 15, 30, 0.94);
     padding: 12px;
     gap: 8px;
   }

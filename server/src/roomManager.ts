@@ -284,8 +284,8 @@ export class RoomManager {
       this.explicitLeave(socket)
     })
 
-    socket.on('room:switch_team', (payload: { team?: TeamId }) => {
-      const ctx = this.getSession(socket)
+    socket.on('room:switch_team', (payload: { team?: TeamId; code?: string; clientId?: string }) => {
+      const ctx = this.resolveSession(socket, payload)
       if (!ctx || ctx.room.status !== 'lobby') return
       const target: TeamId = payload?.team === 'B' ? 'B' : 'A'
       const player = ctx.room.players.find((p) => p.id === ctx.playerId)
@@ -327,17 +327,34 @@ export class RoomManager {
       this.io.to(ctx.room.code).emit('room:state', snap)
     })
 
-    socket.on('room:toggle_ready', () => {
-      const ctx = this.getSession(socket)
-      if (!ctx || ctx.room.status !== 'lobby') return
+    socket.on('room:toggle_ready', (arg1?: unknown, arg2?: AckFn) => {
+      const ack = extractAck(arg1, arg2)
+      const payload =
+        arg1 && typeof arg1 === 'object'
+          ? (arg1 as { code?: string; clientId?: string; ready?: boolean })
+          : undefined
+      const ctx = this.resolveSession(socket, payload)
+      if (!ctx) {
+        ack?.({ ok: false, error: 'Sessão desconectada da sala. Recarregue ou entre novamente.' })
+        return
+      }
+      if (ctx.room.status !== 'lobby') {
+        ack?.({ ok: true, room: this.toSnapshot(ctx.room) })
+        return
+      }
       const player = ctx.room.players.find((p) => p.id === ctx.playerId)
-      if (!player) return
-      player.ready = !player.ready
-      this.io.to(ctx.room.code).emit('room:state', this.toSnapshot(ctx.room))
+      if (!player) {
+        ack?.({ ok: false, error: 'Jogador não encontrado na sala.' })
+        return
+      }
+      player.ready = typeof payload?.ready === 'boolean' ? payload.ready : !player.ready
+      const snap = this.toSnapshot(ctx.room)
+      this.io.to(ctx.room.code).emit('room:state', snap)
+      ack?.({ ok: true, room: snap })
     })
 
-    socket.on('room:update_profile', (payload: { name?: string; countryCode?: string }) => {
-      const ctx = this.getSession(socket)
+    socket.on('room:update_profile', (payload: { name?: string; countryCode?: string; code?: string; clientId?: string }) => {
+      const ctx = this.resolveSession(socket, payload)
       if (!ctx || ctx.room.status !== 'lobby') return
       const player = ctx.room.players.find((p) => p.id === ctx.playerId)
       if (!player) return
@@ -348,7 +365,11 @@ export class RoomManager {
 
     socket.on('room:start_match', (arg1?: unknown, arg2?: AckFn) => {
       const ack = extractAck(arg1, arg2)
-      const ctx = this.getSession(socket)
+      const payload =
+        arg1 && typeof arg1 === 'object'
+          ? (arg1 as { code?: string; clientId?: string })
+          : undefined
+      const ctx = this.resolveSession(socket, payload)
       if (!ctx) {
         ack?.({ ok: false, error: 'Você não está em uma sala.' })
         return
@@ -499,6 +520,32 @@ export class RoomManager {
     const room = this.rooms.get(info.code)
     if (!room) return null
     return { room, playerId: info.playerId }
+  }
+
+  private resolveSession(
+    socket: Socket,
+    fallback?: { code?: string; clientId?: string }
+  ): { room: InternalRoom; playerId: string } | null {
+    const existing = this.getSession(socket)
+    if (existing) return existing
+
+    const code = String(fallback?.code ?? '').trim().toUpperCase()
+    const clientId = sanitizeClientId(fallback?.clientId, '')
+    if (!code || !clientId) return null
+
+    const room = this.rooms.get(code)
+    if (!room) return null
+    const player = room.players.find((p) => p.id === clientId)
+    if (!player) return null
+
+    const pendingGrace = room.graceTimers.get(player.id)
+    if (pendingGrace) {
+      clearTimeout(pendingGrace)
+      room.graceTimers.delete(player.id)
+    }
+    player.connected = true
+    this.bindSocketToPlayer(socket, room.code, player.id)
+    return { room, playerId: player.id }
   }
 
   private ensureHost(room: InternalRoom): void {

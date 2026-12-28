@@ -112,6 +112,8 @@ export function OnlineArena({
   const [copied, setCopied] = useState(false)
   const [copiedCode, setCopiedCode] = useState(false)
   const [joiningInvite, setJoiningInvite] = useState(false)
+  const [readyPending, setReadyPending] = useState(false)
+  const readyTimeoutRef = useRef<number | null>(null)
   const autoJoinAttemptedRef = useRef('')
 
   // Eventos em tempo real da partida de futebol
@@ -163,21 +165,33 @@ export function OnlineArena({
       setConnStatus('connected')
       // Retoma automaticamente a sala salva (troca de app / WhatsApp / reload da aba!)
       const activeCode = roomRef.current?.code
-      const saved = loadSavedOnlineRoom()
-      const targetCode = activeCode || saved?.code
-      if (targetCode && (activeCode || !initialRoomCode || saved?.code === initialRoomCode)) {
+      if (activeCode) {
+        const saved = loadSavedOnlineRoom()
         attemptRejoin(
-          targetCode,
+          activeCode,
           saved?.name || name || 'Atleta',
           saved?.countryCode || country.code
         )
+        return
+      }
+      // Se há convite na URL e ainda não estamos na sala, deixa o effect de autoJoin entrar uma única vez
+      if (initialRoomCode) return
+      const saved = loadSavedOnlineRoom()
+      if (saved?.code) {
+        attemptRejoin(saved.code, saved.name || name || 'Atleta', saved.countryCode || country.code)
       }
     }
     const onDisconnect = () => {
       setConnStatus('disconnected')
+      setReadyPending(false)
     }
     const onRoomState = (next: RoomSnapshot) => {
       setRoom(next)
+      setReadyPending(false)
+      if (readyTimeoutRef.current !== null) {
+        window.clearTimeout(readyTimeoutRef.current)
+        readyTimeoutRef.current = null
+      }
       if (next.status === 'lobby') {
         setRoundEvent(null)
         setShotEvent(null)
@@ -215,16 +229,20 @@ export function OnlineArena({
 
     const onWakeUp = () => {
       if (document.hidden) return
-      const saved = loadSavedOnlineRoom()
-      const targetCode = roomRef.current?.code || saved?.code
+      const activeCode = roomRef.current?.code
       if (!socket.connected) {
         socket.connect()
-      } else if (targetCode && (roomRef.current?.code || !initialRoomCode || saved?.code === initialRoomCode)) {
-        attemptRejoin(
-          targetCode,
-          saved?.name || name || 'Atleta',
-          saved?.countryCode || country.code
-        )
+        return
+      }
+      if (activeCode) {
+        const saved = loadSavedOnlineRoom()
+        attemptRejoin(activeCode, saved?.name || name || 'Atleta', saved?.countryCode || country.code)
+        return
+      }
+      if (initialRoomCode) return
+      const saved = loadSavedOnlineRoom()
+      if (saved?.code) {
+        attemptRejoin(saved.code, saved.name || name || 'Atleta', saved.countryCode || country.code)
       }
     }
 
@@ -373,6 +391,11 @@ export function OnlineArena({
   const handleLeaveRoom = useCallback(() => {
     autoJoinAttemptedRef.current = ''
     setJoiningInvite(false)
+    setReadyPending(false)
+    if (readyTimeoutRef.current !== null) {
+      window.clearTimeout(readyTimeoutRef.current)
+      readyTimeoutRef.current = null
+    }
     clearSavedOnlineRoom()
     const socket = getMultiplayerSocket()
     socket.emit('room:leave')
@@ -513,7 +536,7 @@ export function OnlineArena({
       room.players.every((p) => p.isHost || p.ready)
 
     const switchTeam = (target: TeamId) => {
-      getMultiplayerSocket().emit('room:switch_team', { team: target })
+      getMultiplayerSocket().emit('room:switch_team', { team: target, code: room.code, clientId })
     }
 
     const updateConfig = (patch: { mode?: RoomMode; roundsPerTeam?: number }) => {
@@ -523,11 +546,52 @@ export function OnlineArena({
       })
     }
 
+    const handleToggleReady = () => {
+      if (readyPending) return
+      if (!me) {
+        attemptRejoin(room.code, persistName(name), country.code)
+        return
+      }
+      const nextReady = !me.ready
+      const socket = getMultiplayerSocket()
+      if (!socket.connected) socket.connect()
+
+      setReadyPending(true)
+      setError('')
+      if (readyTimeoutRef.current !== null) window.clearTimeout(readyTimeoutRef.current)
+      readyTimeoutRef.current = window.setTimeout(() => {
+        readyTimeoutRef.current = null
+        setReadyPending(false)
+        setError('Sem resposta do servidor. Verifique a conexão e toque em "Estou Pronto!" novamente.')
+      }, 4000)
+
+      socket.emit(
+        'room:toggle_ready',
+        { code: room.code, clientId, ready: nextReady },
+        (res?: { ok: boolean; room?: RoomSnapshot; error?: string }) => {
+          if (readyTimeoutRef.current !== null) {
+            window.clearTimeout(readyTimeoutRef.current)
+            readyTimeoutRef.current = null
+          }
+          setReadyPending(false)
+          if (res?.ok && res.room) {
+            setRoom(res.room)
+          } else if (res?.error) {
+            setError(res.error)
+          }
+        }
+      )
+    }
+
     const startMatch = () => {
       setError('')
-      getMultiplayerSocket().emit('room:start_match', (res?: { ok: boolean; error?: string }) => {
-        if (res && !res.ok && res.error) setError(res.error)
-      })
+      getMultiplayerSocket().emit(
+        'room:start_match',
+        { code: room.code, clientId },
+        (res?: { ok: boolean; error?: string }) => {
+          if (res && !res.ok && res.error) setError(res.error)
+        }
+      )
     }
 
     return (
@@ -602,7 +666,7 @@ export function OnlineArena({
                 const v = e.target.value
                 setName(v)
                 persistName(v)
-                getMultiplayerSocket().emit('room:update_profile', { name: v.trim() || 'Atleta' })
+                getMultiplayerSocket().emit('room:update_profile', { name: v.trim() || 'Atleta', code: room.code, clientId })
                 saveOnlineRoom({ code: room.code, name: v.trim() || 'Atleta', countryCode: country.code })
               }}
             />
@@ -612,7 +676,7 @@ export function OnlineArena({
               onChange={(e) => {
                 const code = e.target.value
                 onSelectCountry(code)
-                getMultiplayerSocket().emit('room:update_profile', { countryCode: code })
+                getMultiplayerSocket().emit('room:update_profile', { countryCode: code, code: room.code, clientId })
                 saveOnlineRoom({ code: room.code, name: persistName(name), countryCode: code })
               }}
             >
@@ -699,17 +763,22 @@ export function OnlineArena({
               </div>
             ) : (
               <div style={{ fontSize: 13, color: '#cbd5e1' }}>
-                {room.roundsPerTeam} cobranças por time • {room.mode === '2v2' ? 'Revezamento completo (A1×B1, B1×A1, A2×B2, B2×A2)' : 'Chutes e defesas alternados'}
+                {room.sportId === 'fencing'
+                  ? `${room.roundsPerTeam} toques para vencer • ${room.mode === '2v2' ? 'Revezamento 2×2 a cada 2 toques' : 'Duelo 1×1 por reflexo'}`
+                  : `${room.roundsPerTeam} cobranças por time • ${room.mode === '2v2' ? 'Revezamento completo (A1×B1, B1×A1, A2×B2, B2×A2)' : 'Chutes e defesas alternados'}`}
               </div>
             )}
 
             <div style={{ display: 'flex', gap: 8 }}>
               {!isHost && (
                 <button
+                  type="button"
+                  disabled={readyPending || connStatus !== 'connected'}
                   className={me?.ready ? 'oh-btn-ghost oh-glass' : 'oh-primary-btn'}
-                  onClick={() => getMultiplayerSocket().emit('room:toggle_ready')}
+                  onClick={handleToggleReady}
+                  style={{ opacity: readyPending || connStatus !== 'connected' ? 0.65 : 1 }}
                 >
-                  {me?.ready ? 'Cancelar Pronto' : 'Estou Pronto!'}
+                  {readyPending ? 'Confirmando...' : me?.ready ? '✓ Pronto! (Cancelar)' : 'Estou Pronto!'}
                 </button>
               )}
               {isHost && (
