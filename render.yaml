@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: hub-olimpico
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm --prefix server ci --include=dev && npm run build:all
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production

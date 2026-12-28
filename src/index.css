@@ -1,0 +1,894 @@
+:root {
+  --font-display: 'Chakra Petch', system-ui, sans-serif;
+  --font-body: 'Outfit', system-ui, sans-serif;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  background: #040712;
+  color: #f8fafc;
+  font-family: var(--font-body);
+  overscroll-behavior: none;
+}
+
+.oh-glass {
+  background: rgba(8, 15, 30, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38);
+}
+
+.oh-pointer {
+  pointer-events: auto;
+}
+
+/* === HUB ARCADE COM ESTÁDIO ANIMADO === */
+.oh-hub {
+  position: relative;
+  min-height: 100dvh;
+  padding: max(14px, var(--sat)) max(clamp(12px, 3vw, 34px), var(--sar)) max(32px, var(--sab)) max(clamp(12px, 3vw, 34px), var(--sal));
+  overflow-x: hidden;
+}
+
+.oh-hub-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.oh-hub-topbar {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.oh-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 999px;
+}
+
+.oh-rings {
+  display: flex;
+  align-items: center;
+}
+
+.oh-rings span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2.5px solid #fff;
+  margin-left: -4px;
+}
+
+.oh-rings span:first-child { margin-left: 0; }
+.oh-rings span:nth-child(even) { transform: translateY(4px); }
+
+.oh-brand-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.oh-hub-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oh-country-wrap { position: relative; }
+
+.oh-country-btn,
+.oh-medals-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: #f8fafc;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.oh-kit-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+}
+
+.oh-country-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 210px;
+  max-height: 290px;
+  overflow-y: auto;
+  border-radius: 14px;
+  padding: 6px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.oh-country-option {
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.oh-country-option:hover,
+.oh-country-option.active {
+  background: rgba(56, 189, 248, 0.24);
+  color: #fff;
+}
+
+.oh-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 15, 30, 0.72);
+  color: #f8fafc;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.oh-toast {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  border-radius: 999px;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-color: rgba(253, 224, 71, 0.6);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.oh-hero {
+  max-width: 1120px;
+  margin: 26px auto 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.oh-game-emblem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.oh-hero-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(36px, 6vw, 64px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 0.96;
+  background: linear-gradient(180deg, #ffffff 0%, #fef08a 58%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.65));
+}
+
+.oh-hero-ribbon {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #052e16;
+  background: linear-gradient(90deg, #4ade80, #fde047);
+  padding: 4px 16px;
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.oh-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+}
+
+.oh-tab {
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 7px 15px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.oh-tab.active {
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  color: #fff;
+  box-shadow: 0 2px 12px rgba(14, 165, 233, 0.45);
+}
+
+/* Poster Cards ilustrados */
+.oh-sports-grid {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.oh-poster-card {
+  border-radius: 18px;
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.oh-poster-card:hover {
+  transform: translateY(-6px) scale(1.015);
+  border-color: var(--card-accent, #38bdf8);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+}
+
+.oh-poster-card:active,
+.oh-primary-btn:active,
+.oh-btn-ghost:active,
+.oh-dock-chip:active,
+.oh-online-banner:active {
+  transform: scale(0.96);
+}
+
+.oh-poster-art {
+  position: relative;
+  height: 132px;
+  overflow: hidden;
+  background: #0f172a;
+}
+
+.oh-art-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.oh-poster-card:hover .oh-art-svg {
+  transform: scale(1.06);
+}
+
+.oh-ribbon-medal {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.oh-ribbon-medal.gold { background: linear-gradient(135deg, #fef08a, #f59e0b); color: #451a03; }
+.oh-ribbon-medal.silver { background: linear-gradient(135deg, #f8fafc, #94a3b8); color: #0f172a; }
+.oh-ribbon-medal.bronze { background: linear-gradient(135deg, #fed7aa, #c2410c); color: #431407; }
+
+.oh-poster-cat {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: rgba(6, 11, 22, 0.78);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.oh-poster-play-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 7, 18, 0.25);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.oh-poster-card:hover .oh-poster-play-overlay {
+  opacity: 1;
+}
+
+.oh-poster-play-circle {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  padding-left: 3px;
+}
+
+.oh-poster-body {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.oh-poster-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: 0.02em;
+}
+
+.oh-poster-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #cbd5e1;
+}
+
+.oh-poster-meta .or {
+  color: #fde047;
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+/* Botão flutuante para voltar do Futebol */
+.oh-fb-back {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 45;
+  background: rgba(8, 15, 30, 0.88) !important;
+}
+
+/* === FULL-VIEWPORT GAMES (ATLETISMO) === */
+.oh-full-game {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #040712;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.oh-full-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: pointer;
+}
+
+.oh-event-header-float {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  padding: max(10px, var(--sat)) max(14px, var(--sar)) 10px max(14px, var(--sal));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.oh-event-left,
+.oh-event-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oh-event-badge {
+  border-radius: 12px;
+  padding: 5px 12px;
+  line-height: 1.1;
+}
+
+.oh-event-kicker {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.oh-event-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.oh-event-targets,
+.oh-gk-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  pointer-events: auto;
+}
+
+.oh-target-pill {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+}
+
+.oh-target-pill.gold { color: #fde047; }
+.oh-target-pill.silver { color: #e2e8f0; }
+.oh-target-pill.bronze { color: #fdba74; }
+.oh-target-pill.or { color: #fb7185; }
+
+.oh-float-hud {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.oh-pill-box {
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.oh-float-tip {
+  position: absolute;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  padding: 7px 16px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #fde047;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 20;
+}
+
+.oh-float-dock {
+  position: absolute;
+  bottom: max(12px, var(--sab));
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 25;
+  max-width: calc(100vw - 20px);
+  overflow-x: auto;
+}
+
+.oh-dock-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.oh-dock-chip {
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.oh-dock-chip.active {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.28);
+  color: #fff;
+}
+
+.oh-dock-chip:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.oh-big-flash {
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-display);
+  font-size: clamp(30px, 5vw, 56px);
+  font-weight: 700;
+  color: #fde047;
+  text-shadow: 0 8px 28px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  z-index: 25;
+  letter-spacing: 0.04em;
+}
+
+.oh-center-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100% - 28px));
+  border-radius: 22px;
+  padding: 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 30;
+}
+
+.oh-res-big {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4.8vw, 46px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.oh-res-big.good { color: #fde047; }
+.oh-res-big.foul { color: #f87171; }
+
+.oh-tactic-pill {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.oh-tactic-pill.masterclass { color: #fef08a; border-color: #fde047; background: rgba(161, 98, 7, 0.45); }
+.oh-tactic-pill.smart { color: #6ee7b7; border-color: #34d399; background: rgba(6, 95, 70, 0.45); }
+.oh-tactic-pill.poor { color: #fda4af; border-color: #f43f5e; background: rgba(136, 19, 55, 0.45); }
+
+.oh-res-note {
+  margin: 0;
+  font-size: 13.5px;
+  color: #e2e8f0;
+  line-height: 1.4;
+}
+
+.oh-res-meta {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.oh-primary-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 10px 22px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #052e16;
+  background: linear-gradient(135deg, #4ade80, #22c55e);
+  box-shadow: 0 6px 20px rgba(34, 197, 94, 0.4);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.oh-btn-ghost {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(8, 15, 30, 0.72);
+  color: #f8fafc;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.oh-mini-btn {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.oh-mini-btn:disabled { opacity: 0.4; }
+
+.oh-lane-tag {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.oh-btn-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.oh-stamina-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-family: var(--font-display);
+}
+
+.oh-stamina-bar {
+  width: 96px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.oh-stamina-fill {
+  height: 100%;
+  transition: width 0.1s linear;
+}
+
+.oh-mini-standings {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.oh-mini-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 12.5px;
+}
+
+.oh-mini-row.me {
+  background: rgba(56, 189, 248, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+}
+
+/* Modal Quadro de Medalhas */
+.oh-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 8, 18, 0.78);
+  display: grid;
+  place-items: center;
+  padding: max(16px, var(--sat)) 14px max(18px, var(--sab));
+}
+
+.oh-modal-card {
+  width: min(720px, 100%);
+  max-height: 88dvh;
+  overflow-y: auto;
+  border-radius: 22px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.oh-modal-head { display: flex; justify-content: space-between; align-items: center; }
+.oh-modal-title { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 20px; font-weight: 700; }
+.oh-table-wrap { overflow-x: auto; }
+.oh-medal-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.oh-medal-table th, .oh-medal-table td { padding: 7px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); text-align: left; }
+.oh-medal-table .num { text-align: center; font-family: var(--font-display); }
+.oh-medal-table .gold { color: #fde047; font-weight: 700; }
+.oh-medal-table .silver { color: #e2e8f0; }
+.oh-medal-table .bronze { color: #fdba74; }
+.oh-medal-table .strong { font-weight: 700; }
+.oh-medal-table tr.is-player { background: rgba(56, 189, 248, 0.16); }
+.country-cell { display: flex; align-items: center; gap: 8px; }
+.you-tag { font-size: 9px; font-weight: 800; color: #052e16; background: #4ade80; padding: 1px 6px; border-radius: 999px; }
+.oh-records-head { display: flex; align-items: center; gap: 7px; font-family: var(--font-display); font-size: 14px; font-weight: 700; text-transform: uppercase; }
+.oh-records-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.oh-record-item { border-radius: 11px; padding: 9px 12px; background: rgba(255, 255, 255, 0.05); display: flex; justify-content: space-between; align-items: center; }
+.oh-rec-name { font-weight: 700; font-size: 13px; }
+.oh-rec-or { font-size: 11px; color: #94a3b8; }
+.oh-rec-right { text-align: right; }
+.oh-rec-best { font-family: var(--font-display); font-size: 14px; color: #fde047; }
+.oh-rec-medal { font-size: 11px; color: #cbd5e1; }
+
+@media (hover: none), (max-width: 640px) {
+  .oh-poster-play-overlay {
+    opacity: 1;
+    background: linear-gradient(transparent 45%, rgba(4, 7, 18, 0.42));
+    place-items: end end;
+    padding: 8px;
+  }
+  .oh-poster-play-circle {
+    width: 38px;
+    height: 38px;
+    padding-left: 2px;
+  }
+}
+
+@media (max-width: 920px) {
+  .oh-sports-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .oh-event-targets { display: none; }
+}
+
+@media (max-width: 640px) {
+  .oh-hub-topbar {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .oh-brand {
+    padding: 6px 11px;
+    gap: 8px;
+  }
+  .oh-country-btn,
+  .oh-medals-btn {
+    padding: 6px 10px;
+    font-size: 11px;
+    gap: 5px;
+  }
+  .oh-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .oh-hero {
+    margin: 8px auto 12px;
+    gap: 8px;
+  }
+  .oh-hero-title {
+    font-size: clamp(28px, 8.5vw, 38px);
+  }
+  .oh-hero-ribbon {
+    font-size: 10px;
+    padding: 3px 12px;
+  }
+  .oh-sports-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .oh-poster-art {
+    height: 102px;
+  }
+  .oh-poster-body {
+    padding: 9px 12px 11px;
+    gap: 4px;
+  }
+  .oh-poster-title {
+    font-size: 16px;
+  }
+  .oh-records-grid { grid-template-columns: 1fr; }
+  .oh-event-header-float {
+    padding: max(8px, var(--sat)) 10px 8px;
+    gap: 6px;
+  }
+  .oh-gk-stats {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .oh-gk-stats .oh-target-pill {
+    font-size: 10px;
+    padding: 1px 4px;
+  }
+  .oh-float-hud {
+    top: calc(max(8px, var(--sat)) + 56px);
+    gap: 5px;
+    width: calc(100vw - 16px);
+  }
+  .oh-pill-box {
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+  .oh-float-tip {
+    white-space: normal;
+    text-align: center;
+    width: calc(100% - 20px);
+    bottom: calc(max(12px, var(--sab)) + 60px);
+    font-size: 11px;
+    padding: 6px 12px;
+  }
+  .oh-float-dock {
+    bottom: max(10px, var(--sab));
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .oh-dock-chip {
+    padding: 5px 9px;
+    font-size: 10.5px;
+  }
+}
+
+@media (max-width: 420px) {
+  .oh-brand-title { display: none; }
+}
