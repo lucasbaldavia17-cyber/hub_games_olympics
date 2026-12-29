@@ -480,6 +480,7 @@ export function OnlineGoalkeeperView({
         onPointerMove={handlePointerMove}
         onPointerDown={(e) => {
           soundEngine.unlock()
+          try { e.currentTarget.setPointerCapture(e.pointerId) } catch {}
           handlePointerMove(e)
         }}
       />

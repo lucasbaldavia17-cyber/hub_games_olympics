@@ -158,13 +158,13 @@ export function checkOnlineGloveSave(
   y: number,
   gloveX: number,
   gloveY: number,
-  rx = 0.72,
-  ry = 0.52
+  rx = 0.84,
+  ry = 0.58
 ): 'saved_catch' | 'saved_parry' | null {
   const dx = (x - gloveX) / rx
   const dy = (y - gloveY) / ry
   const d = Math.hypot(dx, dy)
-  if (d <= 0.64) return 'saved_catch'
+  if (d <= 0.65) return 'saved_catch'
   if (d <= 1.06) return 'saved_parry'
   return null
 }
@@ -319,26 +319,37 @@ export function stepOnlineBall(
       }
     }
 
-    // 4. Colisão varrida com as luvas do goleiro (no plano z ≈ 0.25)
+    // 4. Colisão varrida com as luvas do goleiro (nos planos z=0.20 e z=0.0 onde as luvas são desenhadas!)
     if (
       opts.checkGloves &&
       !ball.touchedKeeper &&
       !ball.touchedWall &&
       !ball.resolved &&
       ball.vel.z < 0 &&
-      prevZ >= 0.0 &&
+      prevZ >= -0.05 &&
       ball.pos.z <= 0.68
     ) {
       const denom = Math.max(1e-4, prevZ - ball.pos.z)
-      const saveZ = 0.25
-      const t =
-        prevZ > saveZ && ball.pos.z <= saveZ
-          ? Math.max(0, Math.min(1, (prevZ - saveZ) / denom))
-          : 0.5
-      const xAtSave = prevX + (ball.pos.x - prevX) * t
-      const yAtSave = prevY + (ball.pos.y - prevY) * t
-
-      const save = checkOnlineGloveSave(xAtSave, yAtSave, opts.gloveX, opts.gloveY)
+      let save: 'saved_catch' | 'saved_parry' | null = null
+      let xAtSave = ball.pos.x
+      for (const saveZ of [0.2, 0.0]) {
+        const crossedPlane = prevZ > saveZ && ball.pos.z <= saveZ
+        const nearPlane = Math.abs(ball.pos.z - saveZ) <= 0.28
+        if (!crossedPlane && !nearPlane) continue
+        const t = crossedPlane ? Math.max(0, Math.min(1, (prevZ - saveZ) / denom)) : 1
+        const sx = prevX + (ball.pos.x - prevX) * t
+        const sy = prevY + (ball.pos.y - prevY) * t
+        const res = checkOnlineGloveSave(sx, sy, opts.gloveX, opts.gloveY)
+        if (res === 'saved_catch') {
+          save = 'saved_catch'
+          xAtSave = sx
+          break
+        }
+        if (res === 'saved_parry') {
+          save = 'saved_parry'
+          xAtSave = sx
+        }
+      }
       if (save) {
         ball.touchedKeeper = true
         ball.resolved = true

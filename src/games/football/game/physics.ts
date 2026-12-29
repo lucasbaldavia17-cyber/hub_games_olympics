@@ -570,6 +570,8 @@ export function stepPhysics(
 
     if (!ball.active) continue
 
+    const prevX = ball.pos.x
+    const prevY = ball.pos.y
     const prevZ = ball.pos.z
     const speed = Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z)
     const dragFactor = AIR_DRAG * speed
@@ -774,29 +776,53 @@ export function stepPhysics(
       }
     }
 
-    // 7. Colisão com o goleiro
-    if (!ball.touchedKeeper && !ball.touchedMarker && !goalAlreadyScored && ball.vel.z < 0 && Math.abs(ball.pos.z - keeper.z) < BALL_RADIUS + 0.28) {
-      const reachFactor = keeper.diving ? 1.0 : 0.78
-      const halfSpanX = keeper.reachX * reachFactor
-      const centerY = keeper.y + (keeper.diveHeight === 'low' ? 0.58 : keeper.diveHeight === 'mid' ? 0.92 : 1.15)
-      const halfSpanY = keeper.diving && keeper.diveDir !== 0 ? 0.48 : 0.82
+    // 7. Colisão varrida com o goleiro (1:1 com o corpo e mergulho rotacionados do render)
+    if (
+      !ball.touchedKeeper &&
+      !ball.touchedMarker &&
+      !goalAlreadyScored &&
+      ball.vel.z < 0 &&
+      ((prevZ > keeper.z && ball.pos.z <= keeper.z) || Math.abs(ball.pos.z - keeper.z) < BALL_RADIUS + 0.24)
+    ) {
+      const t =
+        prevZ > keeper.z && ball.pos.z <= keeper.z
+          ? Math.max(0, Math.min(1, (prevZ - keeper.z) / Math.max(1e-5, prevZ - ball.pos.z)))
+          : 1
+      const xAtK = prevX + (ball.pos.x - prevX) * t
+      const yAtK = prevY + (ball.pos.y - prevY) * t
 
-      const nx = (ball.pos.x - keeper.x) / (halfSpanX + BALL_RADIUS * 0.35)
-      const ny = (ball.pos.y - centerY) / (halfSpanY + BALL_RADIUS * 0.35)
-      const ellipseDist = nx * nx + ny * ny
+      const pivotY = keeper.y + 0.9024 // 0.48 * 1.88
+      const diveAngle = keeper.diving
+        ? keeper.diveDir * keeper.diveProgress * (keeper.diveHeight === 'low' ? 1.28 : 1.06)
+        : 0
+      const dx = xAtK - keeper.x
+      const dy = yAtK - pivotY
+      const cosA = Math.cos(diveAngle)
+      const sinA = Math.sin(diveAngle)
+      // Transforma para o frame rotacionado do goleiro (eixo X = lateral, eixo Y = pés -> cabeça/luvas)
+      const lx = dx * cosA - dy * sinA
+      const ly = dx * sinA + dy * cosA
 
-      const isTopCornerRocket =
-        ball.pos.y > 1.85 &&
-        Math.abs(ball.pos.x) > 2.45 &&
-        (keeper.skill < 0.72 || tactical.rating === 'masterclass')
-      const saveThreshold = isTopCornerRocket ? 0.5 : 0.78
+      const hitBody =
+        Math.abs(lx) <= 0.3 + BALL_RADIUS * 0.85 &&
+        ly >= -0.92 - BALL_RADIUS * 0.5 &&
+        ly <= 1.02 + BALL_RADIUS * 0.82
+      const hitGloves =
+        keeper.diving && keeper.diveDir !== 0
+          ? lx >= -0.46 - BALL_RADIUS * 0.75 &&
+            lx <= 0.58 + BALL_RADIUS * 0.85 &&
+            ly >= 0.25 &&
+            ly <= 1.28 + BALL_RADIUS * 0.85
+          : Math.abs(lx) <= 0.54 + BALL_RADIUS * 0.82 &&
+            ly >= 0.08 &&
+            ly <= 0.78 + BALL_RADIUS * 0.75
 
-      if (ellipseDist <= saveThreshold && ball.pos.y > 0.05 && ball.pos.y < GOAL_HEIGHT + 0.25) {
+      if ((hitBody || hitGloves) && yAtK > 0.02 && yAtK < GOAL_HEIGHT + 0.35) {
         ball.touchedKeeper = true
         keeper.gloveFlash = 1.0
-        const parried = speed > 22 || ellipseDist > 0.38
+        const parried = speed > 22 || !hitBody || Math.abs(lx) > 0.24 || ly > 0.92
         if (parried) {
-          const deflectX = ball.pos.x >= keeper.x ? 1 : -1
+          const deflectX = xAtK >= keeper.x ? 1 : -1
           ball.vel.x = deflectX * (5.5 + Math.random() * 5.0) + ball.vel.x * 0.15
           ball.vel.y = Math.max(2.6, Math.abs(ball.vel.y) * 0.45 + 2.5)
           ball.vel.z = Math.abs(ball.vel.z) * 0.34

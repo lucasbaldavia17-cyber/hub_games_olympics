@@ -283,6 +283,9 @@ export function GoalkeeperMode({
       }
 
       if (st.phase === 'flying' && st.ball) {
+        const prevX = st.ball.pos.x
+        const prevY = st.ball.pos.y
+        const prevZ = st.ball.pos.z
         stepIncomingBall(dt, st.ball, st.wind)
         const b = st.ball
         if (b.blockedByWall) {
@@ -295,9 +298,30 @@ export function GoalkeeperMode({
           st.resultTimer = 1.15
           setPhase('result')
         }
-        // Verifica defesa quando a bola chega perto da linha do gol (z <= 0.65)
-        if (!b.blockedByWall && !b.saved && b.pos.z <= 0.72 && b.pos.z >= -0.25 && b.vel.z < 0) {
-          const hit = checkGloveSave(b.pos, st.gloveX, st.gloveY, 0.7, 0.5)
+        // Verifica defesa varrida nos planos z=0.10 e z=0.0 (zero tunneling em chutes rápidos / lag no celular!)
+        if (!b.blockedByWall && !b.saved && b.vel.z < 0 && prevZ > -0.25 && b.pos.z <= 0.72) {
+          const denom = Math.max(1e-5, prevZ - b.pos.z)
+          let hit: 'catch' | 'parry' | 'miss' = 'miss'
+          for (const sampleZ of [0.1, 0.0]) {
+            const t =
+              prevZ > sampleZ && b.pos.z <= sampleZ
+                ? Math.max(0, Math.min(1, (prevZ - sampleZ) / denom))
+                : b.pos.z <= 0.72 && b.pos.z >= -0.25
+                ? 1
+                : -1
+            if (t < 0) continue
+            const samplePos = {
+              x: prevX + (b.pos.x - prevX) * t,
+              y: prevY + (b.pos.y - prevY) * t,
+              z: sampleZ,
+            }
+            const res = checkGloveSave(samplePos, st.gloveX, st.gloveY, 0.84, 0.58)
+            if (res === 'catch') {
+              hit = 'catch'
+              break
+            }
+            if (res === 'parry') hit = 'parry'
+          }
           if (hit !== 'miss') {
             b.saved = true
             b.saveType = hit
@@ -650,6 +674,7 @@ export function GoalkeeperMode({
         onPointerMove={updateGlovesFromPointer}
         onPointerDown={(e) => {
           soundEngine.unlock()
+          try { e.currentTarget.setPointerCapture(e.pointerId) } catch {}
           updateGlovesFromPointer(e)
           if (phase === 'result') advanceAfterResult()
         }}
