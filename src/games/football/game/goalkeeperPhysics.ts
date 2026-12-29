@@ -78,9 +78,12 @@ function buildCandidateShot(
   if (kickType === 'knuckleball') extraDip = profile.dipStrength * 0.34
   else if (kickType === 'chip') extraDip = profile.dipStrength * 0.52
   else if (kickType === 'trivela') extraDip = profile.dipStrength * 0.35 * 0.65
-  else if (kickType === 'placed') extraDip = profile.dipStrength * 0.28 * 0.65
+  else if (kickType === 'placed') extraDip = profile.dipStrength * 0.65
 
   let vy = (targetY - BALL_RADIUS + 0.5 * (GRAVITY + extraDip) * flightTime * flightTime) / flightTime
+  if (kickType === 'placed') {
+    vy *= 1 + Math.min(0.08, AIR_DRAG * baseSpeed * flightTime * 0.14)
+  }
   if (kickType === 'low_driven') {
     vy = Math.max(0.35, Math.min(vy, 1.55))
   }
@@ -183,10 +186,16 @@ export function createIncomingShot(wave: number, wind: Wind): IncomingBall {
       targetX = openSide * (0.3 + Math.random() * (GOAL_HALF_W - 0.8))
       targetY = 0.75 + Math.random() * (GOAL_HEIGHT - 1.0)
     } else {
-      // Colocado contornando o lado aberto da barreira
-      targetX = openSide * (0.5 + Math.random() * (GOAL_HALF_W - 0.9))
-      targetY = 0.55 + Math.random() * (GOAL_HEIGHT - 0.82)
-      spinY = openSide * (2.6 + Math.random() * 1.6)
+      // Colocado: alterna chutes por cima da barreira com chutes contornando o lado aberto
+      if (attempt < 10) {
+        targetX = (Math.random() * 2 - 1) * (GOAL_HALF_W - 0.75)
+        targetY = 1.2 + Math.random() * (GOAL_HEIGHT - 1.48)
+        spinY = openSide * (1.8 + Math.random() * 1.4)
+      } else {
+        targetX = openSide * (0.5 + Math.random() * (GOAL_HALF_W - 0.9))
+        targetY = 0.55 + Math.random() * (GOAL_HEIGHT - 0.82)
+        spinY = openSide * (2.6 + Math.random() * 1.6)
+      }
     }
 
     const cand = buildCandidateShot(
@@ -271,7 +280,7 @@ export function stepIncomingBall(dt: number, ball: IncomingBall, wind: Wind): vo
       } else if (ball.kickType === 'trivela') {
         dipAccel = -profile.dipStrength * 0.35 * Math.min(1, ball.time / 0.3)
       } else if (ball.kickType === 'placed') {
-        dipAccel = -profile.dipStrength * 0.28 * Math.min(1, ball.time / 0.35)
+        dipAccel = -profile.dipStrength * 0.68 * Math.min(1, ball.time / 0.14)
       }
     }
 

@@ -386,14 +386,16 @@ export function computeLaunchParams(
     spinX = 6.5
     spinY = curveNorm * profile.magnusMultiplier * 6.2
   } else {
-    // Colocado
+    // Colocado: efeito top-spin realista que sobe sobre a barreira e cai abaixo do travessão!
     targetY =
       situation === 'cross'
         ? Math.max(0.55, Math.min(2.55, rawTarget.y + jitterY))
         : Math.max(0.32, Math.min(GOAL_HEIGHT + 0.48, rawTarget.y + jitterY))
-    const effG = GRAVITY + profile.dipStrength * 0.28
-    vy = (targetY - BALL_RADIUS + 0.5 * effG * flightTime * flightTime) / flightTime
-    spinX = 5.0
+    spinX = profile.dipStrength * (0.38 + 0.72 * clampedH)
+    const effG = GRAVITY + spinX * 0.92
+    vy =
+      ((targetY - BALL_RADIUS + 0.5 * effG * flightTime * flightTime) / flightTime) *
+      (1 + Math.min(0.08, AIR_DRAG * speed * flightTime * 0.14))
     spinY = curveNorm * profile.magnusMultiplier * 5.8
   }
 
@@ -428,7 +430,8 @@ function getMagnusAccel(ball: BallState): Vec3 {
   } else if (ball.kickType === 'trivela') {
     dipAccel = -profile.dipStrength * 0.35 * Math.min(1, ball.time / 0.3)
   } else if (ball.kickType === 'placed') {
-    dipAccel = -profile.dipStrength * 0.28 * Math.min(1, ball.time / 0.35)
+    const topSpin = ball.spinX > 0 ? ball.spinX : profile.dipStrength * 0.72
+    dipAccel = -topSpin * Math.min(1, ball.time / 0.14)
   }
 
   let wobbleX = 0
@@ -462,9 +465,9 @@ function predictBallAtZ(ball: BallState, targetZ: number, wind: Wind): { x: numb
     const spd = Math.hypot(sim.vel.x, sim.vel.y, sim.vel.z)
     const drag = AIR_DRAG * spd
     const heightWind = Math.min(1.3, Math.max(0.35, sim.pos.y / 2.2))
-    const magX = sim.touchedTeammate ? 0 : sim.spinY * spd * 0.044
-    const ax = -drag * sim.vel.x + wind.ax * profile.windSensitivity * heightWind + magX
-    const ay = -drag * sim.vel.y - GRAVITY
+    const mag = sim.touchedTeammate ? { x: 0, y: 0, z: 0 } : getMagnusAccel(sim)
+    const ax = -drag * sim.vel.x + wind.ax * profile.windSensitivity * heightWind + mag.x
+    const ay = -drag * sim.vel.y - GRAVITY + mag.y
     const az = -drag * sim.vel.z + wind.az * profile.windSensitivity * heightWind
     sim.vel.x += ax * step
     sim.vel.y += ay * step

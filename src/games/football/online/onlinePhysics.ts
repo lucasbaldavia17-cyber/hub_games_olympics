@@ -251,7 +251,8 @@ export function stepOnlineBall(
       } else if (ball.kickType === 'trivela') {
         dipAccel = -profile.dipStrength * 0.35 * Math.min(1, ball.time / 0.3)
       } else if (ball.kickType === 'placed') {
-        dipAccel = -profile.dipStrength * 0.28 * Math.min(1, ball.time / 0.35)
+        const topSpin = ball.spinX > 0 ? ball.spinX : profile.dipStrength * 0.72
+        dipAccel = -topSpin * Math.min(1, ball.time / 0.14)
       }
     }
 
