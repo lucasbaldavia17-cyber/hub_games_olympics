@@ -467,6 +467,12 @@ export class RoomManager {
       this.fencing.handleStep(ctx.room, ctx.playerId, payload?.dir === -1 ? -1 : 1)
     })
 
+    socket.on('fe:dodge', () => {
+      const ctx = this.getSession(socket)
+      if (!ctx || ctx.room.sportId !== 'fencing') return
+      this.fencing.handleDodge(ctx.room, ctx.playerId)
+    })
+
     socket.on('fe:action', (payload: { action: FencingOnlineAction }) => {
       const ctx = this.getSession(socket)
       if (!ctx || ctx.room.sportId !== 'fencing') return

@@ -256,6 +256,54 @@ export function resolveFencingClash(
   }
 }
 
+export type CoachState = 'idle' | 'windup_lunge' | 'windup_feint' | 'parry' | 'vulnerable'
+
+export interface CoachHint {
+  key: string
+  text: string
+  tone: 'info' | 'danger' | 'go' | 'warn'
+  highlight: 'lunge' | 'parry' | 'feint' | 'dodge' | 'advance' | null
+  alsoDodge: boolean
+}
+
+/** Dica contextual em tempo real: diz ao jogador o que fazer AGORA. */
+export function getCoachHint(me: CoachState, opp: CoachState, inRange: boolean): CoachHint {
+  const mk = (
+    key: string,
+    text: string,
+    tone: CoachHint['tone'],
+    highlight: CoachHint['highlight'] = null,
+    alsoDodge = false
+  ): CoachHint => ({ key, text, tone, highlight, alsoDodge })
+
+  if (me === 'windup_lunge' || me === 'windup_feint') return mk('me-atk', '⚔️ Seu golpe está a caminho...', 'info')
+  if (me === 'parry') return mk('me-parry', '🛡️ Escudo ligado! Aguarde o golpe', 'info')
+  if (me === 'vulnerable') return mk('me-open', '😬 Guarda aberta! Segure um instante', 'warn')
+
+  if (opp === 'windup_lunge') {
+    return inRange
+      ? mk('opp-lunge', '⚡ ESTOCADA vindo! Toque APARAR ou ESQUIVAR!', 'danger', 'parry', true)
+      : mk('opp-lunge-far', '⚡ Ele atacou de longe — vai errar! Prepare o contra-ataque', 'go')
+  }
+  if (opp === 'windup_feint') {
+    return inRange
+      ? mk('opp-feint', '🎭 É FINTA! Não aparar — toque ESTOCADA!', 'danger', 'lunge', true)
+      : mk('opp-feint-far', '🎭 Finta de longe — vai errar!', 'go')
+  }
+  if (opp === 'vulnerable') {
+    return inRange
+      ? mk('opp-open', '🎯 RIVAL ABERTO! ESTOCADA agora!', 'go', 'lunge')
+      : mk('opp-open-far', '🎯 Rival aberto! AVANCE e ataque!', 'go', 'advance')
+  }
+  if (opp === 'parry') {
+    return inRange
+      ? mk('opp-parry', '🛡️ Rival com escudo! Use FINTA para furar', 'warn', 'feint')
+      : mk('opp-parry-far', '🛡️ Rival se defendendo. Avance com calma', 'info', 'advance')
+  }
+  if (!inRange) return mk('far', '↔️ Longe demais. Toque AVANÇAR', 'info', 'advance')
+  return mk('ready', '⚔️ Em alcance! Ataque ou espere o brilho do rival', 'info')
+}
+
 export function chooseAiDecision(
   dist: number,
   skill: number,

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, Globe, RotateCcw, Shield, Sparkles, Trophy, Volume2, VolumeX, Zap } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Globe, HelpCircle, RotateCcw, Shield, Sparkles, Trophy, Volume2, VolumeX, Wind, Zap } from 'lucide-react'
 import { getCountryByCode } from '../../shared/countries'
 import type { Country, MedalType } from '../../shared/types'
 import { fencingAudio } from './audio'
-import { chooseAiDecision, resolveFencingClash } from './logic'
+import { chooseAiDecision, getCoachHint, resolveFencingClash, type CoachHint, type CoachState } from './logic'
+import { FencingTutorial, hasSeenFencingTutorial } from './FencingTutorial'
 import { renderFencingArena, spawnFencingSparks } from './renderer'
 import {
   ENGARDE_X,
@@ -78,7 +79,27 @@ export function FencingGame({
   const [banner, setBanner] = useState<{ title: string; sub: string; color: string } | null>(null)
   const [winner, setWinner] = useState<'A' | 'B' | null>(null)
   const [totalPts, setTotalPts] = useState(0)
+  const [coach, setCoach] = useState<CoachHint | null>(null)
+  const [dodgeCool, setDodgeCool] = useState(false)
+  const [showTutorial, setShowTutorial] = useState(false)
+  const pendingStartRef = useRef<(() => void) | null>(null)
+  const coachKeyRef = useRef('')
 
+  const requestStart = (fn: () => void) => {
+    if (hasSeenFencingTutorial()) {
+      fn()
+    } else {
+      pendingStartRef.current = fn
+      setShowTutorial(true)
+    }
+  }
+
+  const closeTutorial = () => {
+    setShowTutorial(false)
+    const fn = pendingStartRef.current
+    pendingStartRef.current = null
+    fn?.()
+  }
   const stateRef = useRef({
     screen: 'menu' as 'menu' | 'play',
     mode: 'tournament' as 'tournament' | 'quick',
@@ -92,7 +113,7 @@ export function FencingGame({
     phaseTimer: 0,
     aiTimer: 0.7,
     cooldown: 0,
-    playerHistory: [] as FencingAction[],
+    dodgeCd: 0,    playerHistory: [] as FencingAction[],
     lampA: 'off' as 'green' | 'white' | 'off',
     lampB: 'off' as 'red' | 'white' | 'off',
     sparks: [] as SparkParticle[],
@@ -371,6 +392,17 @@ export function FencingGame({
     fencingAudio.playSwish()
   }, [])
 
+  const handlePlayerDodge = useCallback(() => {
+    const st = stateRef.current
+    if (st.phase !== 'fighting' || st.liveA.kind !== 'idle' || st.dodgeCd > 0) return
+    fencingAudio.unlock()
+    st.dodgeCd = 0.9
+    setDodgeCool(true)
+    setTimeout(() => setDodgeCool(false), 900)
+    st.left.x = Math.max(-PISTE_HALF + 0.3, st.left.x - STEP_DIST * 2)
+    fencingAudio.playSwish()
+  }, [])
+
   const handlePlayerAction = useCallback(
     (action: FencingAction) => {
       const st = stateRef.current
@@ -474,7 +506,7 @@ export function FencingGame({
       st.time += dt
       st.shake = Math.max(0, st.shake - dt * 24)
       st.cooldown = Math.max(0, st.cooldown - dt)
-
+      st.dodgeCd = Math.max(0, st.dodgeCd - dt)
       const w = window.innerWidth
       const h = window.innerHeight
       st.width = w
@@ -667,6 +699,18 @@ export function FencingGame({
       const dist = Math.abs(st.right.x - st.left.x)
       setDistLabel(Math.round(dist * 10) / 10)
 
+      if (st.phase === 'fighting') {
+        const oppState: CoachState = st.liveB.kind === 'recovery' ? 'vulnerable' : st.liveB.kind
+        const meState: CoachState = st.liveA.kind === 'recovery' ? 'vulnerable' : st.liveA.kind
+        const hint = getCoachHint(meState, oppState, dist <= LUNGE_REACH)
+        if (hint.key !== coachKeyRef.current) {
+          coachKeyRef.current = hint.key
+          setCoach(hint)
+        }
+      } else if (coachKeyRef.current !== '') {
+        coachKeyRef.current = ''
+        setCoach(null)
+      }
       renderFencingArena(ctx, {
         width: w,
         height: h,
@@ -696,10 +740,11 @@ export function FencingGame({
       else if (e.key === 'j' || e.key === '1') handlePlayerAction('lunge')
       else if (e.key === 'k' || e.key === '2') handlePlayerAction('parry')
       else if (e.key === 'l' || e.key === '3') handlePlayerAction('feint')
+      else if (e.key === 'e' || e.key === '4') handlePlayerDodge()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [screen, handlePlayerStep, handlePlayerAction])
+  }, [screen, handlePlayerStep, handlePlayerAction, handlePlayerDodge])
 
   const exitToHub = () => {
     try { localStorage.removeItem(FE_SESSION_KEY) } catch {}
@@ -726,17 +771,17 @@ export function FencingGame({
               Reflexo + leitura! <strong>⚡ Brilho Vermelho → APARAR!</strong> • <strong>🎭 Brilho Roxo → ESTOCADA!</strong> • Recue p/ esquivar e punir <strong>! ABERTO !</strong>
             </p>
             <div className="mk-mode-grid">
-              <button className="mk-mode-card primary" onClick={() => startBout('tournament', 0)}>
+              <button className="mk-mode-card primary" onClick={() => requestStart(() => startBout('tournament', 0))}>
                 <div className="mk-mode-name"><Trophy size={18} color="#fde047" /> Torneio Olímpico</div>
                 <div className="mk-mode-desc">4 combates (Oitavas → Final no Grand Palais) valendo medalhas!</div>
               </button>
-              <button className="mk-mode-card" onClick={() => startBout('quick', 1)}>
+              <button className="mk-mode-card" onClick={() => requestStart(() => startBout('quick', 1))}>
                 <div className="mk-mode-name"><Zap size={18} color="#a855f7" /> Duelo Rápido</div>
                 <div className="mk-mode-desc">Combate direto até 5 toques contra a IA!</div>
               </button>
               <button
                 className="mk-mode-card"
-                onClick={onOpenOnline}
+                onClick={() => requestStart(onOpenOnline)}
                 style={{
                   gridColumn: '1 / -1',
                   borderColor: 'rgba(56, 189, 248, 0.72)',
@@ -746,9 +791,18 @@ export function FencingGame({
                 <div className="mk-mode-name"><Globe size={18} color="#38bdf8" /> Online 1×1 &amp; Revezamento 2×2</div>
                 <div className="mk-mode-desc">Crie sala e duele com amigos ao vivo — no 2×2 a equipe reveza a cada 2 toques!</div>
               </button>
+              <button
+                className="mk-mode-card"
+                onClick={() => { pendingStartRef.current = null; setShowTutorial(true) }}
+                style={{ gridColumn: '1 / -1' }}
+              >
+                <div className="mk-mode-name"><HelpCircle size={18} color="#fde047" /> Como jogar</div>
+                <div className="mk-mode-desc">Veja em 3 telas como ler o brilho do rival e reagir!</div>
+              </button>
             </div>
           </div>
         </div>
+        {showTutorial && <FencingTutorial onClose={closeTutorial} />}
       </div>
     )
   }
@@ -811,12 +865,14 @@ export function FencingGame({
           </button>
         </div>
 
-        <div className={`fe-status-pill oh-glass ${inRange ? 'range' : ''}`}>
+        <div className={`fe-status-pill oh-glass coach ${phase === 'fighting' && coach ? coach.tone : ''}`}>
           {phase === 'engarde'
-            ? 'EN GARDE...'
+            ? 'EN GARDE... prepare-se!'
+            : coach
+            ? coach.text
             : inRange
-            ? '⚔️ EM ALCANCE DE TOQUE!'
-            : '↔️ AVANCE PARA ENTRAR EM ALCANCE'}
+            ? '⚔️ Em alcance!'
+            : '↔️ Toque AVANÇAR'}
         </div>
       </div>
 
@@ -834,25 +890,34 @@ export function FencingGame({
               <ChevronLeft size={18} /> Recuar
             </button>
             <span className={`fe-dist-badge ${inRange ? 'hot' : ''}`}>{distLabel.toFixed(1)}m</span>
-            <button className="fe-step-btn" disabled={phase !== 'fighting'} onClick={() => handlePlayerStep(1)}>
+            <button className={`fe-step-btn ${coach?.highlight === 'advance' ? 'hint' : ''}`} disabled={phase !== 'fighting'} onClick={() => handlePlayerStep(1)}>
               Avançar <ChevronRight size={18} />
             </button>
           </div>
           <div className="fe-actions-row">
-            <button className="fe-action-btn lunge" disabled={phase !== 'fighting'} onClick={() => handlePlayerAction('lunge')}>
+            <button className={`fe-action-btn lunge ${coach?.highlight === 'lunge' ? 'hint' : ''}`} disabled={phase !== 'fighting'} onClick={() => handlePlayerAction('lunge')}>
               <Zap size={18} />
               <span className="fe-action-label">ESTOCADA</span>
-              <span className="fe-action-sub">Corta 🎭 / Pune !</span>
+              <span className="fe-action-sub">Ataque</span>
             </button>
-            <button className="fe-action-btn parry" disabled={phase !== 'fighting'} onClick={() => handlePlayerAction('parry')}>
+            <button className={`fe-action-btn parry ${coach?.highlight === 'parry' ? 'hint' : ''}`} disabled={phase !== 'fighting'} onClick={() => handlePlayerAction('parry')}>
               <Shield size={18} />
               <span className="fe-action-label">APARAR</span>
-              <span className="fe-action-sub">Reage ⚡ → Riposte</span>
+              <span className="fe-action-sub">Defesa</span>
             </button>
-            <button className="fe-action-btn feint" disabled={phase !== 'fighting'} onClick={() => handlePlayerAction('feint')}>
+            <button className={`fe-action-btn feint ${coach?.highlight === 'feint' ? 'hint' : ''}`} disabled={phase !== 'fighting'} onClick={() => handlePlayerAction('feint')}>
               <Sparkles size={18} />
               <span className="fe-action-label">FINTA</span>
-              <span className="fe-action-sub">Quebra 🛡️ Guarda</span>
+              <span className="fe-action-sub">Engano</span>
+            </button>
+            <button
+              className={`fe-action-btn dodge ${dodgeCool ? 'cooling' : ''} ${coach?.highlight === 'dodge' ? 'hint' : coach?.alsoDodge ? 'hint-soft' : ''}`}
+              disabled={phase !== 'fighting'}
+              onClick={handlePlayerDodge}
+            >
+              <Wind size={18} />
+              <span className="fe-action-label">ESQUIVAR</span>
+              <span className="fe-action-sub">Fuga</span>
             </button>
           </div>
         </div>

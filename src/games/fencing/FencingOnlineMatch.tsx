@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, RotateCcw, Shield, Sparkles, Trophy, Volume2, VolumeX, Zap } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, RotateCcw, Shield, Sparkles, Trophy, Volume2, VolumeX, Wind, Zap } from 'lucide-react'
 import { getCountryByCode } from '../../shared/countries'
 import type {
   FencingOnlineAction,
@@ -10,6 +10,7 @@ import type {
   TeamId,
 } from '../../multiplayer/types'
 import { fencingAudio } from './audio'
+import { getCoachHint, type CoachHint } from './logic'
 import { renderFencingArena, spawnFencingSparks } from './renderer'
 import { ENGARDE_X, LUNGE_REACH, type FencerRenderState, type SparkParticle } from './types'
 import './fencing.css'
@@ -24,6 +25,7 @@ interface FencingOnlineMatchProps {
   onToggleMute: () => void
   onStep: (dir: -1 | 1) => void
   onAction: (action: FencingOnlineAction) => void
+  onDodge: () => void
   onRematch: (returnToLobby: boolean) => void
   onLeave: () => void
 }
@@ -46,17 +48,30 @@ export function FencingOnlineMatch({
   onToggleMute,
   onStep,
   onAction,
+  onDodge,
   onRematch,
   onLeave,
 }: FencingOnlineMatchProps) {
   const match = room.fencingMatch
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [banner, setBanner] = useState<{ title: string; sub: string; color: string } | null>(null)
+  const [coach, setCoach] = useState<CoachHint | null>(null)
+  const [dodgeCool, setDodgeCool] = useState(false)
+  const coachKeyRef = useRef('')
 
+  const doDodge = () => {
+    if (dodgeCool) return
+    setDodgeCool(true)
+    setTimeout(() => setDodgeCool(false), 900)
+    fencingAudio.playSwish()
+    onDodge()
+  }
   const me = room.players.find((p) => p.id === myId)
   const myTeam: TeamId = me?.team ?? 'A'
   const matchRef = useRef(match)
   const livePosRef = useRef(livePos)
+  const myIdRef = useRef(myId)
+  myIdRef.current = myId
   matchRef.current = match
   livePosRef.current = livePos
 
@@ -262,6 +277,22 @@ export function FencingOnlineMatch({
       }
 
       const dist = Math.abs(st.right.x - st.left.x)
+      if (m && m.phase === 'fighting') {
+        const meIsA = m.activeAId === myIdRef.current
+        const meIsB = m.activeBId === myIdRef.current
+        if (meIsA || meIsB) {
+          const mine = meIsA ? st.trackA.state : st.trackB.state
+          const theirs = meIsA ? st.trackB.state : st.trackA.state
+          const hint = getCoachHint(mine, theirs, dist <= LUNGE_REACH)
+          if (hint.key !== coachKeyRef.current) {
+            coachKeyRef.current = hint.key
+            setCoach(hint)
+          }
+        }
+      } else if (coachKeyRef.current !== '') {
+        coachKeyRef.current = ''
+        setCoach(null)
+      }
       renderFencingArena(ctx, {
         width: w,
         height: h,
@@ -326,14 +357,14 @@ export function FencingOnlineMatch({
           </button>
         </div>
 
-        <div className={`fe-status-pill oh-glass ${inRange ? 'range' : ''}`}>
+        <div className={`fe-status-pill oh-glass coach ${isActiveFighter && match.phase === 'fighting' && coach ? coach.tone : ''}`}>
           {!isActiveFighter
             ? `👁️ ${match.activeAName} × ${match.activeBName} • VOCÊ ENTRA NA PRÓXIMA TROCA!`
             : match.phase === 'engarde'
-            ? 'EN GARDE...'
-            : inRange
-            ? '⚡ VERMELHO → APARAR • 🎭 ROXO → ESTOCADA'
-            : `↔️ ${match.activeAName} × ${match.activeBName} • AVANCE`}
+            ? 'EN GARDE... prepare-se!'
+            : coach
+            ? coach.text
+            : '⚔️ Lute!'}
         </div>
       </div>
 
@@ -351,25 +382,34 @@ export function FencingOnlineMatch({
               <ChevronLeft size={18} /> Recuar
             </button>
             <span className={`fe-dist-badge ${inRange ? 'hot' : ''}`}>{dist.toFixed(1)}m</span>
-            <button className="fe-step-btn" disabled={!canAct} onClick={() => onStep(1)}>
+            <button className={`fe-step-btn ${coach?.highlight === 'advance' ? 'hint' : ''}`} disabled={!canAct} onClick={() => onStep(1)}>
               Avançar <ChevronRight size={18} />
             </button>
           </div>
           <div className="fe-actions-row">
-            <button className="fe-action-btn lunge" disabled={!canAct} onClick={() => onAction('lunge')}>
+            <button className={`fe-action-btn lunge ${coach?.highlight === 'lunge' ? 'hint' : ''}`} disabled={!canAct} onClick={() => onAction('lunge')}>
               <Zap size={18} />
               <span className="fe-action-label">ESTOCADA</span>
-              <span className="fe-action-sub">Corta 🎭 / Pune !</span>
+              <span className="fe-action-sub">Ataque</span>
             </button>
-            <button className="fe-action-btn parry" disabled={!canAct} onClick={() => onAction('parry')}>
+            <button className={`fe-action-btn parry ${coach?.highlight === 'parry' ? 'hint' : ''}`} disabled={!canAct} onClick={() => onAction('parry')}>
               <Shield size={18} />
               <span className="fe-action-label">APARAR</span>
-              <span className="fe-action-sub">Reage ⚡ → Riposte</span>
+              <span className="fe-action-sub">Defesa</span>
             </button>
-            <button className="fe-action-btn feint" disabled={!canAct} onClick={() => onAction('feint')}>
+            <button className={`fe-action-btn feint ${coach?.highlight === 'feint' ? 'hint' : ''}`} disabled={!canAct} onClick={() => onAction('feint')}>
               <Sparkles size={18} />
               <span className="fe-action-label">FINTA</span>
-              <span className="fe-action-sub">Quebra 🛡️ Guarda</span>
+              <span className="fe-action-sub">Engano</span>
+            </button>
+            <button
+              className={`fe-action-btn dodge ${dodgeCool ? 'cooling' : ''} ${coach?.highlight === 'dodge' ? 'hint' : coach?.alsoDodge ? 'hint-soft' : ''}`}
+              disabled={!canAct}
+              onClick={doDodge}
+            >
+              <Wind size={18} />
+              <span className="fe-action-label">ESQUIVAR</span>
+              <span className="fe-action-sub">Fuga</span>
             </button>
           </div>
         </div>

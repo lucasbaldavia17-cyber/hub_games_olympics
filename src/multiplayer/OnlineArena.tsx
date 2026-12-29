@@ -478,6 +478,10 @@ export function OnlineArena({
     getMultiplayerSocket().emit('fe:step', { dir })
   }, [])
 
+  const handleFeDodge = useCallback(() => {
+    getMultiplayerSocket().emit('fe:dodge')
+  }, [])
+
   const handleFeAction = useCallback((action: FencingOnlineAction) => {
     getMultiplayerSocket().emit('fe:action', { action })
   }, [])
@@ -495,6 +499,7 @@ export function OnlineArena({
         onToggleMute={onToggleMute}
         onStep={handleFeStep}
         onAction={handleFeAction}
+        onDodge={handleFeDodge}
         onRematch={handleRematch}
         onLeave={handleLeaveRoom}
       />

@@ -46,7 +46,11 @@ function resetFighterState(fs: FencingLiveFighterState): void {
   fs.durationMs = 0
 }
 
+const DODGE_DIST = STEP_DIST * 2
+const DODGE_COOLDOWN_MS = 900
+
 export class FencingMatchController {
+  private dodgeAt = new WeakMap<InternalRoom, { A: number; B: number }>()
   private io: Server
   private toSnapshot: (room: InternalRoom) => RoomSnapshot
 
@@ -192,6 +196,26 @@ export class FencingMatchController {
       return
     }
 
+    this.io.to(room.code).emit('fe:pos', { xA: m.xA, xB: m.xB })
+  }
+
+  public handleDodge(room: InternalRoom, playerId: string): void {
+    const m = room.fencingMatch
+    if (!m || m.phase !== 'fighting') return
+    let side: TeamId
+    if (playerId === m.activeAId) side = 'A'
+    else if (playerId === m.activeBId) side = 'B'
+    else return
+    if (this.getFighterState(room, side).state !== 'idle') return
+
+    const marks = this.dodgeAt.get(room) ?? { A: 0, B: 0 }
+    const now = Date.now()
+    if (now < marks[side]) return
+    marks[side] = now + DODGE_COOLDOWN_MS
+    this.dodgeAt.set(room, marks)
+
+    if (side === 'A') m.xA = Math.max(-PISTE_HALF + 0.3, m.xA - DODGE_DIST)
+    else m.xB = Math.min(PISTE_HALF - 0.3, m.xB + DODGE_DIST)
     this.io.to(room.code).emit('fe:pos', { xA: m.xA, xB: m.xB })
   }
 
