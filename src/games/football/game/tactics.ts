@@ -7,13 +7,13 @@ export const SITUATION_META: Record<
   direct: {
     label: 'Falta Direta',
     shortLabel: 'Direta',
-    hint: 'Contorne a barreira com curva ou explore o pulo com rasteira.',
+    hint: 'Colocado por cima da barreira no ângulo, Trivela com curva ou Rasteira no pulo.',
     badgeColor: '#38bdf8',
   },
   close_wall: {
     label: 'Entrada da Área',
     shortLabel: 'Curta',
-    hint: 'Barreira colada! Cavadinha por cima ou Rasteira no pulo funcionam muito bem.',
+    hint: 'Barreira colada! Cavadinha por cima da barreira ou Rasteira quando ela pular.',
     badgeColor: '#f43f5e',
   },
   long_range: {
@@ -42,7 +42,7 @@ export function getRecommendedKicks(
   wind: Wind
 ): KickType[] {
   if (situation === 'close_wall') {
-    return wallJumpChance >= 0.45 ? ['low_driven', 'chip'] : ['chip', 'placed']
+    return wallJumpChance >= 0.45 ? ['chip', 'low_driven'] : ['chip', 'placed']
   }
   if (situation === 'long_range') {
     return wind.az > 1.2 ? ['knuckleball', 'low_driven'] : ['knuckleball', 'trivela']
@@ -259,7 +259,13 @@ export function evaluateTacticalCombo(params: EvaluateTacticalParams): TacticalE
     }
   } else {
     // Falta direta clássica (direct)
-    if ((kickType === 'trivela' || kickType === 'placed') && absCurve >= 0.35) {
+    if (kickType === 'placed' && heightNorm >= 0.52 && heightNorm <= 0.82 && absCurve >= 0.12) {
+      score = 0.82
+      title = 'COLOCADO NA GAVETA'
+      reason = 'Passou por cima da barreira e caiu direto no ângulo'
+      keeperDelayMod = 0.09
+      precisionBonus = 0.82
+    } else if ((kickType === 'trivela' || kickType === 'placed') && absCurve >= 0.35) {
       score = 0.8
       title = 'CURVA NO CANTO DA BARREIRA'
       reason = 'Combinação clássica para tirar do alcance do goleiro'

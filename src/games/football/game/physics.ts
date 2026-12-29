@@ -352,11 +352,13 @@ export function computeLaunchParams(
         ? Math.max(0.85, Math.min(2.65, rawTarget.y + jitterY))
         : Math.max(0.55, Math.min(GOAL_HEIGHT - 0.12, 0.35 + clampedH * (GOAL_HEIGHT - 0.22)))
     const effectiveGravity = GRAVITY + profile.dipStrength * 0.52
-    const minApexTime = Math.max(flightTime, (situation === 'cross' ? 0.96 : 1.12) + Math.max(0, dist - 18) * 0.024)
+    const minApexTime = Math.max(flightTime, (situation === 'cross' ? 0.98 : 1.24) + Math.max(0, dist - 18) * 0.024)
     const chipTime = Math.max(flightTime, minApexTime)
     vx = (dx / chipTime) * dragComp
     vz = (dz / chipTime) * dragComp
-    vy = (targetY - BALL_RADIUS + 0.5 * effectiveGravity * chipTime * chipTime) / chipTime
+    vy =
+      ((targetY - BALL_RADIUS + 0.5 * effectiveGravity * chipTime * chipTime) / chipTime) *
+      (1 + Math.min(0.09, AIR_DRAG * speed * chipTime * 0.16))
     spinX = -10.5
     spinY = curveNorm * profile.magnusMultiplier * 6.2
     return {
