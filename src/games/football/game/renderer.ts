@@ -11,6 +11,7 @@ import {
   SIX_YARD_WIDTH,
 } from './constants'
 import { aimTargetFromNormalized, projectPoint } from './projection'
+import { simulatePreviewCurve } from './physics'
 import type {
   BallState,
   BoxMarker,
@@ -1542,7 +1543,7 @@ function drawGoalAimMarker(ctx: CanvasRenderingContext2D, state: RenderContextSt
   const bp = projectPoint({ x: ballStart.x, y: 0, z: ballStart.z }, camera, width, height)
   const gp = projectPoint({ x: target.x, y: 0, z: target.z }, camera, width, height)
   if (bp.visible && gp.visible) {
-    ctx.strokeStyle = `${profile.color}88`
+    ctx.strokeStyle = classic.step === 2 ? `${profile.color}33` : `${profile.color}88`
     ctx.lineWidth = 2.5
     ctx.setLineDash([8, 8])
     ctx.beginPath()
@@ -1582,9 +1583,8 @@ function drawGoalAimMarker(ctx: CanvasRenderingContext2D, state: RenderContextSt
 }
 
 function drawClassicOverlays(ctx: CanvasRenderingContext2D, state: RenderContextState): void {
-  const { classic, width, height, kickType, camera, ballStart, situation } = state
+  const { classic, width, height, kickType, camera, ballStart, situation, time } = state
   const profile = KICK_PROFILES[kickType]
-  const ballScreen = projectPoint({ x: ballStart.x, y: BALL_RADIUS, z: ballStart.z }, camera, width, height)
 
   ctx.save()
 
@@ -1696,33 +1696,72 @@ function drawClassicOverlays(ctx: CanvasRenderingContext2D, state: RenderContext
     ctx.fillRect(fillX, barY + 3, Math.abs(markerX - center), barH - 6)
     drawBarCursor(ctx, markerX, barY + barH * 0.5, profile.color)
 
-    // Dial visual de contato na bola
-    if (ballScreen.visible) {
-      const dialR = Math.min(34, Math.max(24, width * 0.04))
-      const dialX = Math.min(width - dialR - 18, ballScreen.x + Math.max(58, ballScreen.scale * 0.42))
-      const dialY = ballScreen.y - 16
-      ctx.fillStyle = 'rgba(15,23,42,0.82)'
-      ctx.beginPath()
-      ctx.arc(dialX, dialY, dialR + 4, 0, Math.PI * 2)
-      ctx.fill()
+    // Linha curva 3D em tempo real mostrando o efeito que a bola vai fazer (substitui o dial de contato!)
+    const preview3d = simulatePreviewCurve(
+      kickType,
+      classic.aimValue,
+      classic.powerValue,
+      classic.curveValue,
+      situation,
+      ballStart
+    )
+    const pts = preview3d
+      .map((p) => projectPoint(p, camera, width, height))
+      .filter((p) => p.visible)
+
+    if (pts.length >= 2) {
+      ctx.save()
+      // Brilho externo suave da trajetória
       ctx.strokeStyle = profile.color
-      ctx.lineWidth = 2
+      ctx.lineWidth = 8
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.globalAlpha = 0.24
+      ctx.beginPath()
+      ctx.moveTo(pts[0].x, pts[0].y)
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
       ctx.stroke()
 
-      ctx.fillStyle = '#f1f5f9'
+      // Linha tracejada animada indicando a direção e curva do chute
+      ctx.lineWidth = 3.5
+      ctx.globalAlpha = 0.95
+      ctx.setLineDash([9, 6])
+      ctx.lineDashOffset = -time * 32
       ctx.beginPath()
-      ctx.arc(dialX, dialY, dialR * 0.85, 0, Math.PI * 2)
-      ctx.fill()
+      ctx.moveTo(pts[0].x, pts[0].y)
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
+      ctx.stroke()
+      ctx.setLineDash([])
 
-      const dotX = dialX - classic.curveValue * dialR * 0.65
-      const dotY = dialY + (0.5 - classic.powerValue) * dialR * 0.4
-      ctx.fillStyle = '#ef4444'
-      ctx.beginPath()
-      ctx.arc(dotX, dotY, 6, 0, Math.PI * 2)
-      ctx.fill()
+      // Pontos de guia que diminuem em perspectiva
+      for (let i = 2; i < pts.length - 1; i += 2) {
+        const ratio = 1 - i / pts.length
+        ctx.fillStyle = profile.color
+        ctx.globalAlpha = 0.4 + ratio * 0.5
+        ctx.beginPath()
+        ctx.arc(pts[i].x, pts[i].y, 2 + ratio * 3.5, 0, Math.PI * 2)
+        ctx.fill()
+      }
+
+      // Seta direcional na ponta da curva
+      const last = pts[pts.length - 1]
+      const prev = pts[Math.max(0, pts.length - 2)]
+      const ang = Math.atan2(last.y - prev.y, last.x - prev.x)
+      ctx.globalAlpha = 1
+      ctx.translate(last.x, last.y)
+      ctx.rotate(ang)
+      ctx.fillStyle = profile.color
       ctx.strokeStyle = '#ffffff'
-      ctx.lineWidth = 1.5
+      ctx.lineWidth = 1.6
+      ctx.beginPath()
+      ctx.moveTo(11, 0)
+      ctx.lineTo(-7, -7)
+      ctx.lineTo(-3, 0)
+      ctx.lineTo(-7, 7)
+      ctx.closePath()
+      ctx.fill()
       ctx.stroke()
+      ctx.restore()
     }
   }
 

@@ -587,9 +587,20 @@
 .on-wind-mini {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   color: #bae6fd;
   margin-left: 4px;
+}
+
+.on-wind-compass {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  flex-shrink: 0;
 }
 
 .on-cam-toggle {

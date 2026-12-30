@@ -261,33 +261,40 @@ export function HudOverlay({
         </div>
 
         {/* Indicador de Vento */}
-        <div className="mk-wind-box mk-glass">
-          <div className="mk-compass">
-            <ArrowRight
-              size={18}
-              className="mk-wind-arrow"
-              style={{
-                transform: `rotate(${snap.wind.angleDeg - 90}deg)`,
-              }}
-            />
-          </div>
-          <div className="mk-wind-meta">
-            <span className="mk-wind-label" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <WindIcon size={11} /> Vento
-            </span>
-            <span className="mk-wind-val">{windKmh} km/h</span>
-            <div className="mk-wind-bars">
-              {[1, 2, 3, 4, 5].map((b) => (
-                <span
-                  key={b}
-                  className={`mk-wind-bar ${
-                    b <= windBars ? (b >= 5 ? 'extreme' : b >= 3 ? 'strong' : 'active') : ''
-                  }`}
+        {(() => {
+          const windColor = windKmh >= 25 ? '#f87171' : windKmh >= 12 ? '#fbbf24' : '#38bdf8'
+          return (
+            <div className="mk-wind-box mk-glass">
+              <div className="mk-compass" style={{ borderColor: `${windColor}aa` }}>
+                <ArrowRight
+                  size={18}
+                  strokeWidth={2.6}
+                  className="mk-wind-arrow"
+                  style={{
+                    color: windColor,
+                    transform: `rotate(${snap.wind.angleDeg - 90}deg)`,
+                  }}
                 />
-              ))}
+              </div>
+              <div className="mk-wind-meta">
+                <span className="mk-wind-label" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <WindIcon size={11} color={windColor} /> Vento
+                </span>
+                <span className="mk-wind-val">{windKmh} km/h</span>
+                <div className="mk-wind-bars">
+                  {[1, 2, 3, 4, 5].map((b) => (
+                    <span
+                      key={b}
+                      className={`mk-wind-bar ${
+                        b <= windBars ? (b >= 5 ? 'extreme' : b >= 3 ? 'strong' : 'active') : ''
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          )
+        })()}
 
         {/* Ações e Toggle Híbrido */}
         <div className="mk-top-actions mk-pointer">

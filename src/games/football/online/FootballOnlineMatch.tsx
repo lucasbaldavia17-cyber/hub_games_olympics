@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Eye, RotateCcw, Trophy, Volume2, VolumeX, Wind as WindIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Eye, RotateCcw, Trophy, Volume2, VolumeX, Wind as WindIcon } from 'lucide-react'
 import { getCountryByCode } from '../../../shared/countries'
 import { KICK_PROFILES } from '../game/constants'
 import { SITUATION_META } from '../game/tactics'
@@ -99,6 +99,9 @@ export function FootballOnlineMatch({
   const sitMeta = SITUATION_META[round.situation]
   const myTeam = room.players.find((p) => p.id === myId)?.team
   const didIWin = match.winnerTeam !== null && match.winnerTeam === myTeam
+  const windKmh = Math.round(round.wind.speed * 3.6)
+  const windColor = windKmh >= 25 ? '#f87171' : windKmh >= 12 ? '#fbbf24' : '#38bdf8'
+  const windArrowDeg = showKeeperCam ? round.wind.angleDeg + 90 : round.wind.angleDeg - 90
 
   const totalPips = Math.max(match.roundsPerTeam, match.historyA.length, match.historyB.length)
 
@@ -198,8 +201,19 @@ export function FootballOnlineMatch({
           <span className="on-duel-names">{kickerCountry.flag} {round.kickerName}</span>
           <span className="on-duel-names" style={{ opacity: 0.6 }}>vs</span>
           <span className="on-duel-names">{keeperCountry.flag} {round.keeperName}</span>
-          <span className="on-wind-mini">
-            <WindIcon size={12} color="#38bdf8" /> {Math.round(round.wind.speed * 3.6)} km/h
+          <span className="on-wind-mini" title={`Vento: ${windKmh} km/h`}>
+            <span className="on-wind-compass" style={{ borderColor: `${windColor}aa` }}>
+              <ArrowRight
+                size={12}
+                strokeWidth={2.8}
+                style={{
+                  color: windColor,
+                  transform: `rotate(${windArrowDeg}deg)`,
+                  transition: 'transform 0.3s ease',
+                }}
+              />
+            </span>
+            <WindIcon size={12} color={windColor} /> {windKmh} km/h
           </span>
           {(round.saveCount ?? 0) > 0 && (
             <span

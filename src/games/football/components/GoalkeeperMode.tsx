@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Heart, RotateCcw, Shield, Trophy, Volume2, VolumeX, Wind as WindIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Heart, RotateCcw, Shield, Trophy, Volume2, VolumeX, Wind as WindIcon } from 'lucide-react'
 import { soundEngine } from '../game/audio'
 import { BALL_RADIUS, GOAL_HALF_W, GOAL_HEIGHT, KICK_PROFILES } from '../game/constants'
 import { checkGloveSave, createIncomingShot, stepIncomingBall, type IncomingBall } from '../game/goalkeeperPhysics'
@@ -720,7 +720,22 @@ export function GoalkeeperMode({
       {phase !== 'intro' && phase !== 'game_over' && (
         <div className="oh-float-hud">
           <div className="oh-pill-box oh-glass">
-            <WindIcon size={14} color="#38bdf8" /> <strong>{Math.round(wind.speed * 3.6)} km/h</strong>
+            {(() => {
+              const wk = Math.round(wind.speed * 3.6)
+              const wc = wk >= 25 ? '#f87171' : wk >= 12 ? '#fbbf24' : '#38bdf8'
+              return (
+                <>
+                  <span className="on-wind-compass" style={{ borderColor: `${wc}aa` }}>
+                    <ArrowRight
+                      size={12}
+                      strokeWidth={2.8}
+                      style={{ color: wc, transform: `rotate(${90 - wind.angleDeg}deg)` }}
+                    />
+                  </span>
+                  <WindIcon size={14} color={wc} /> <strong>{wk} km/h</strong>
+                </>
+              )
+            })()}
           </div>
           <div
             className="oh-pill-box oh-glass"
