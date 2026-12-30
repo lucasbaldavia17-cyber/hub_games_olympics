@@ -13,6 +13,7 @@ import {
 import { aimTargetFromNormalized, projectPoint } from './projection'
 import { simulatePreviewCurve } from './physics'
 import { drawOlympicSoccerBall } from './ballRenderer'
+import { drawAthleticGoalkeeper, drawAthleticPlayer } from './playerRenderer'
 import type {
   BallState,
   BoxMarker,
@@ -909,79 +910,30 @@ function drawDefender(ctx: CanvasRenderingContext2D, state: RenderContextState, 
   const h = def.height * s
   const w = 0.46 * s
   const airborne = def.jumpY > 0.12
-  const kneeTuck = airborne ? 0.08 * h : 0
 
-  ctx.save()
-  // Chuteiras & pernas
-  ctx.fillStyle = '#0f172a'
-  const legW = w * 0.3
-  const footY = fy - kneeTuck * 0.35
-  // Esquerda
-  ctx.fillRect(fx - w * 0.34, fy - h * 0.44, legW, h * 0.42 - kneeTuck * 0.35)
-  // Direita
-  ctx.fillRect(fx + w * 0.05, fy - h * 0.44, legW, h * 0.42 - kneeTuck * 0.35)
-
-  // Meiões brancos
-  ctx.fillStyle = '#f8fafc'
-  ctx.fillRect(fx - w * 0.34, fy - h * 0.24, legW, h * 0.18 - kneeTuck * 0.2)
-  ctx.fillRect(fx + w * 0.05, fy - h * 0.24, legW, h * 0.18 - kneeTuck * 0.2)
-
-  // Chuteiras
-  ctx.fillStyle = '#111827'
-  ctx.beginPath()
-  ctx.ellipse(fx - w * 0.19, footY, legW * 0.72, h * 0.032, 0, 0, Math.PI * 2)
-  ctx.ellipse(fx + w * 0.2, footY, legW * 0.72, h * 0.032, 0, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Calção
-  ctx.fillStyle = '#1e293b'
-  ctx.beginPath()
-  ctx.roundRect(fx - w * 0.44, fy - h * 0.56, w * 0.88, h * 0.18, s * 0.04)
-  ctx.fill()
-
-  // Camisa da barreira (vermelho vibrante com flash se acertar)
-  const jerseyColor = def.hitFlash > 0.1 ? '#fef08a' : '#dc2626'
-  ctx.fillStyle = jerseyColor
-  ctx.beginPath()
-  ctx.roundRect(fx - w * 0.52, fy - h * 0.84, w * 1.04, h * 0.34, s * 0.07)
-  ctx.fill()
-
-  // Detalhe branco no ombro
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'
-  ctx.fillRect(fx - w * 0.5, fy - h * 0.82, w * 0.18, h * 0.12)
-  ctx.fillRect(fx + w * 0.32, fy - h * 0.82, w * 0.18, h * 0.12)
-
-  // Braços protegendo o corpo (clássico da barreira)
-  ctx.strokeStyle = '#d6a47e'
-  ctx.lineWidth = Math.max(2, w * 0.19)
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(fx - w * 0.44, fy - h * 0.77)
-  ctx.lineTo(fx - w * 0.1, fy - h * 0.56)
-  ctx.moveTo(fx + w * 0.44, fy - h * 0.77)
-  ctx.lineTo(fx + w * 0.1, fy - h * 0.56)
-  ctx.stroke()
-
-  // Número discreto
-  ctx.fillStyle = '#ffffff'
-  ctx.font = `800 ${Math.max(8, Math.round(h * 0.11))}px "Chakra Petch", sans-serif`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(String(def.jerseyNumber), fx, fy - h * 0.69)
-
-  // Cabeça e cabelo
-  ctx.fillStyle = '#d6a47e'
-  ctx.beginPath()
-  ctx.arc(fx, fy - h * 0.92, h * 0.088, 0, Math.PI * 2)
-  ctx.fill()
-
-  ctx.fillStyle = '#1e1b18'
-  ctx.beginPath()
-  ctx.arc(fx, fy - h * 0.945, h * 0.084, Math.PI, Math.PI * 2)
-  ctx.fill()
+  drawAthleticPlayer(ctx, {
+    x: fx,
+    y: fy,
+    height: h,
+    width: w,
+    view: 'front',
+    pose: 'wall',
+    jerseyPrimary: '#dc2626',
+    jerseySecondary: '#ffffff',
+    jerseyTrim: '#fecaca',
+    shortsColor: '#1e293b',
+    sockColor: '#f8fafc',
+    sockStripe: '#dc2626',
+    bootColor: '#111827',
+    bootAccent: '#f87171',
+    jerseyNumber: def.jerseyNumber,
+    hitFlash: def.hitFlash,
+    airborne,
+  })
 
   // Indicador visual sutil de "fresta" quando a barreira está no ar
   if (airborne && def.jumpY > 0.32) {
+    ctx.save()
     ctx.strokeStyle = 'rgba(244,63,94,0.65)'
     ctx.lineWidth = 1.5
     ctx.setLineDash([4, 3])
@@ -990,9 +942,8 @@ function drawDefender(ctx: CanvasRenderingContext2D, state: RenderContextState, 
     ctx.lineTo(fx + w * 0.45, baseGround.y)
     ctx.stroke()
     ctx.setLineDash([])
+    ctx.restore()
   }
-
-  ctx.restore()
 }
 
 function drawGoalkeeper(ctx: CanvasRenderingContext2D, state: RenderContextState): void {
@@ -1009,77 +960,21 @@ function drawGoalkeeper(ctx: CanvasRenderingContext2D, state: RenderContextState
   ctx.ellipse(groundP.x, groundP.y, shadowW, 0.1 * s, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  ctx.save()
-  ctx.translate(bodyP.x, bodyP.y)
-
   const h = 1.88 * s
   const w = 0.52 * s
   const diveAngle = keeper.diving ? keeper.diveDir * keeper.diveProgress * (keeper.diveHeight === 'low' ? 1.28 : 1.06) : 0
-  const crouch = keeper.diving ? 0 : Math.sin(time * 4.5) * (0.02 * h)
 
-  ctx.translate(0, -h * 0.48 + crouch)
-  ctx.rotate(diveAngle)
-
-  const jerseyColor = keeper.gloveFlash > 0.1 ? '#fef08a' : '#84cc16'
-
-  // Pernas
-  ctx.fillStyle = '#0f172a'
-  ctx.fillRect(-w * 0.36, h * 0.06, w * 0.28, h * 0.42)
-  ctx.fillRect(w * 0.08, h * 0.06, w * 0.28, h * 0.42)
-
-  // Meiões
-  ctx.fillStyle = '#a3e635'
-  ctx.fillRect(-w * 0.36, h * 0.24, w * 0.28, h * 0.22)
-  ctx.fillRect(w * 0.08, h * 0.24, w * 0.28, h * 0.22)
-
-  // Calção
-  ctx.fillStyle = '#111827'
-  ctx.beginPath()
-  ctx.roundRect(-w * 0.46, -h * 0.04, w * 0.92, h * 0.18, s * 0.04)
-  ctx.fill()
-
-  // Camisa do goleiro (verde-limão vibrante)
-  ctx.fillStyle = jerseyColor
-  ctx.beginPath()
-  ctx.roundRect(-w * 0.54, -h * 0.34, w * 1.08, h * 0.34, s * 0.07)
-  ctx.fill()
-
-  // Listras nos braços e luvas esticadas
-  const reachX = keeper.diving && keeper.diveDir !== 0 ? w * 1.05 : w * 0.92
-  const reachY = keeper.diving && keeper.diveDir !== 0 ? -h * 0.62 : -h * 0.18
-
-  ctx.strokeStyle = jerseyColor
-  ctx.lineWidth = Math.max(3, w * 0.2)
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(-w * 0.42, -h * 0.26)
-  ctx.lineTo(keeper.diving && keeper.diveDir !== 0 ? -reachX * 0.3 : -reachX, reachY)
-  ctx.moveTo(w * 0.42, -h * 0.26)
-  ctx.lineTo(keeper.diving && keeper.diveDir !== 0 ? reachX * 0.92 : reachX, reachY)
-  ctx.stroke()
-
-  // Luvas brancas/ciano
-  ctx.fillStyle = keeper.gloveFlash > 0.1 ? '#38bdf8' : '#f8fafc'
-  const gloveR = Math.max(3.5, w * 0.18)
-  ctx.beginPath()
-  ctx.arc(keeper.diving && keeper.diveDir !== 0 ? -reachX * 0.3 : -reachX, reachY, gloveR, 0, Math.PI * 2)
-  ctx.arc(keeper.diving && keeper.diveDir !== 0 ? reachX * 0.92 : reachX, reachY, gloveR, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.strokeStyle = '#0f172a'
-  ctx.lineWidth = 1.2
-  ctx.stroke()
-
-  // Cabeça
-  ctx.fillStyle = '#e0b08a'
-  ctx.beginPath()
-  ctx.arc(0, -h * 0.44, h * 0.09, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = '#292524'
-  ctx.beginPath()
-  ctx.arc(0, -h * 0.465, h * 0.085, Math.PI, Math.PI * 2)
-  ctx.fill()
-
-  ctx.restore()
+  drawAthleticGoalkeeper(ctx, {
+    x: bodyP.x,
+    y: bodyP.y,
+    h,
+    w,
+    diveAngle,
+    diveDir: keeper.diveDir,
+    diving: keeper.diving,
+    time,
+    gloveFlash: keeper.gloveFlash,
+  })
 }
 
 function drawStriker(ctx: CanvasRenderingContext2D, state: RenderContextState): void {
@@ -1108,83 +1003,33 @@ function drawStriker(ctx: CanvasRenderingContext2D, state: RenderContextState): 
   ctx.ellipse(p.x, p.y, 0.34 * s, 0.1 * s, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  ctx.save()
-  ctx.translate(p.x, p.y)
-
   const swing = phase === 'runup' ? Math.sin(runupProgress * Math.PI * 2.5) * 0.18 : 0
-  const followKick = strikerFollowThrough * 0.52
-
-  // Perna de apoio
-  ctx.fillStyle = '#e0b08a'
-  ctx.fillRect(-w * 0.32, -h * 0.42, w * 0.22, h * 0.38)
-  ctx.fillStyle = '#1e3a8a'
-  ctx.fillRect(-w * 0.32, -h * 0.23, w * 0.22, h * 0.19)
-  ctx.fillStyle = '#0f172a'
-  ctx.beginPath()
-  ctx.ellipse(-w * 0.21, -h * 0.02, w * 0.17, h * 0.032, 0, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Perna do chute (anima no run-up / follow-through)
-  ctx.save()
-  ctx.translate(w * 0.18, -h * 0.42)
-  ctx.rotate(-followKick - swing)
-  ctx.fillStyle = '#e0b08a'
-  ctx.fillRect(-w * 0.11, 0, w * 0.22, h * 0.38)
-  ctx.fillStyle = '#1e3a8a'
-  ctx.fillRect(-w * 0.11, h * 0.19, w * 0.22, h * 0.19)
-  ctx.fillStyle = '#0f172a'
-  ctx.beginPath()
-  ctx.ellipse(0.02 * w, h * 0.4, w * 0.17, h * 0.034, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-
-  // Inclinação leve do tronco ao bater na bola
-  ctx.rotate(-followKick * 0.22 + (phase === 'runup' ? 0.06 : 0))
-
-  // Calção branco
-  ctx.fillStyle = '#f8fafc'
-  ctx.beginPath()
-  ctx.roundRect(-w * 0.45, -h * 0.56, w * 0.9, h * 0.19, s * 0.04)
-  ctx.fill()
+  const followKick = strikerFollowThrough
 
   // Camisa azul clássica (#10 — homenagem sutil ao Baggio!)
-  ctx.fillStyle = '#1d4ed8'
-  ctx.beginPath()
-  ctx.roundRect(-w * 0.53, -h * 0.85, w * 1.06, h * 0.34, s * 0.07)
-  ctx.fill()
-
-  // Braços abertos para equilíbrio
-  ctx.strokeStyle = '#e0b08a'
-  ctx.lineWidth = Math.max(2.5, w * 0.18)
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(-w * 0.48, -h * 0.78)
-  ctx.lineTo(-w * 0.92, -h * 0.58 - followKick * h * 0.22)
-  ctx.moveTo(w * 0.48, -h * 0.78)
-  ctx.lineTo(w * 0.88, -h * 0.62 + followKick * h * 0.15)
-  ctx.stroke()
-
-  // Número 10 nas costas
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = `900 ${Math.max(9, Math.round(h * 0.135))}px "Chakra Petch", sans-serif`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText('10', 0, -h * 0.68)
-
-  // Cabeça + rabo de cavalo nostálgico
-  ctx.fillStyle = '#1c1917'
-  ctx.beginPath()
-  ctx.arc(0, -h * 0.93, h * 0.09, 0, Math.PI * 2)
-  ctx.fill()
-  // Rabo de cavalo
-  ctx.strokeStyle = '#1c1917'
-  ctx.lineWidth = Math.max(2.5, w * 0.12)
-  ctx.beginPath()
-  ctx.moveTo(0, -h * 0.9)
-  ctx.quadraticCurveTo(w * 0.14, -h * 0.82, w * 0.06, -h * 0.76)
-  ctx.stroke()
-
-  ctx.restore()
+  drawAthleticPlayer(ctx, {
+    x: p.x,
+    y: p.y,
+    height: h,
+    width: w,
+    view: 'back',
+    pose: 'striker',
+    jerseyPrimary: '#1d4ed8',
+    jerseySecondary: '#60a5fa',
+    jerseyTrim: '#f8fafc',
+    shortsColor: '#f8fafc',
+    sockColor: '#1e3a8a',
+    sockStripe: '#f8fafc',
+    bootColor: '#0f172a',
+    bootAccent: '#fde047',
+    skinTone: '#e0b08a',
+    hairColor: '#1c1917',
+    hairStyle: 'ponytail',
+    jerseyNumber: 10,
+    followKick,
+    runSwing: swing,
+    bodyTilt: -followKick * 0.11 + (phase === 'runup' ? 0.06 : 0),
+  })
 }
 
 function drawBallTrail(ctx: CanvasRenderingContext2D, state: RenderContextState): void {
@@ -1369,62 +1214,35 @@ function drawTeammate(ctx: CanvasRenderingContext2D, state: RenderContextState, 
   const stride = running ? Math.sin(time * 18 + tm.jerseyNumber) * 0.1 * h : 0
   const tilt = tm.finishType === 'volley' ? 0.28 : tm.finishType === 'header' ? -0.14 : 0
 
-  ctx.save()
-  ctx.translate(fx, fy)
-  ctx.rotate(tilt)
-
-  // Pernas
-  ctx.fillStyle = '#e0b08a'
-  ctx.fillRect(-w * 0.32, -h * 0.44 + stride * 0.4, w * 0.25, h * 0.4)
-  ctx.fillRect(w * 0.07, -h * 0.44 - stride * 0.4, w * 0.25, h * 0.4)
-
-  // Meiões
-  ctx.fillStyle = '#1e3a8a'
-  ctx.fillRect(-w * 0.32, -h * 0.23 + stride * 0.4, w * 0.25, h * 0.19)
-  ctx.fillRect(w * 0.07, -h * 0.23 - stride * 0.4, w * 0.25, h * 0.19)
-
-  // Calção branco
-  ctx.fillStyle = '#f8fafc'
-  ctx.beginPath()
-  ctx.roundRect(-w * 0.45, -h * 0.56, w * 0.9, h * 0.18, s * 0.04)
-  ctx.fill()
-
-  // Camisa azul royal do companheiro
-  ctx.fillStyle = tm.hitFlash > 0.1 ? '#fef08a' : '#2563eb'
-  ctx.beginPath()
-  ctx.roundRect(-w * 0.52, -h * 0.85, w * 1.04, h * 0.34, s * 0.07)
-  ctx.fill()
-
-  // Número
-  ctx.fillStyle = '#ffffff'
-  ctx.font = `900 ${Math.max(8, Math.round(h * 0.12))}px "Chakra Petch", sans-serif`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(String(tm.jerseyNumber), 0, -h * 0.69)
-
-  // Braços
-  ctx.strokeStyle = '#e0b08a'
-  ctx.lineWidth = Math.max(2, w * 0.18)
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(-w * 0.46, -h * 0.77)
-  ctx.lineTo(-w * 0.82, -h * 0.58 - (tm.finishType === 'header' ? h * 0.16 : 0))
-  ctx.moveTo(w * 0.46, -h * 0.77)
-  ctx.lineTo(w * 0.82, -h * 0.58 - (tm.finishType === 'header' ? h * 0.16 : 0))
-  ctx.stroke()
-
-  // Cabeça
-  ctx.fillStyle = '#e0b08a'
-  ctx.beginPath()
-  ctx.arc(0, -h * 0.92, h * 0.088, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = tm.jerseyNumber === 9 ? '#1c1917' : '#78350f'
-  ctx.beginPath()
-  ctx.arc(0, -h * 0.945, h * 0.085, Math.PI, Math.PI * 2)
-  ctx.fill()
+  drawAthleticPlayer(ctx, {
+    x: fx,
+    y: fy,
+    height: h,
+    width: w,
+    view: 'back',
+    pose: 'teammate',
+    jerseyPrimary: '#2563eb',
+    jerseySecondary: '#93c5fd',
+    jerseyTrim: '#f8fafc',
+    shortsColor: '#f8fafc',
+    sockColor: '#1e3a8a',
+    sockStripe: '#f8fafc',
+    bootColor: '#0f172a',
+    bootAccent: '#38bdf8',
+    skinTone: '#e0b08a',
+    hairColor: tm.jerseyNumber === 9 ? '#1c1917' : '#78350f',
+    jerseyNumber: tm.jerseyNumber,
+    hitFlash: tm.hitFlash,
+    stride,
+    bodyTilt: tilt,
+    headerReach: tm.finishType === 'header',
+  })
 
   // Marcador discreto acima da cabeça quando aguardando cruzamento
   if (state.phase === 'aiming') {
+    ctx.save()
+    ctx.translate(fx, fy)
+    ctx.rotate(tilt)
     ctx.fillStyle = tm.jerseyNumber === 9 ? '#fde047' : '#38bdf8'
     ctx.beginPath()
     ctx.moveTo(0, -h * 1.12)
@@ -1432,9 +1250,8 @@ function drawTeammate(ctx: CanvasRenderingContext2D, state: RenderContextState, 
     ctx.lineTo(5, -h * 1.24)
     ctx.closePath()
     ctx.fill()
+    ctx.restore()
   }
-
-  ctx.restore()
 }
 
 function drawBoxMarker(ctx: CanvasRenderingContext2D, state: RenderContextState, mk: BoxMarker): void {
@@ -1454,32 +1271,25 @@ function drawBoxMarker(ctx: CanvasRenderingContext2D, state: RenderContextState,
   const h = 1.82 * s
   const w = 0.45 * s
 
-  ctx.save()
-  ctx.fillStyle = '#0f172a'
-  ctx.fillRect(fx - w * 0.32, fy - h * 0.43, w * 0.25, h * 0.41)
-  ctx.fillRect(fx + w * 0.07, fy - h * 0.43, w * 0.25, h * 0.41)
-
-  ctx.fillStyle = '#1e293b'
-  ctx.beginPath()
-  ctx.roundRect(fx - w * 0.43, fy - h * 0.56, w * 0.86, h * 0.17, s * 0.04)
-  ctx.fill()
-
-  ctx.fillStyle = mk.hitFlash > 0.1 ? '#fef08a' : '#b91c1c'
-  ctx.beginPath()
-  ctx.roundRect(fx - w * 0.5, fy - h * 0.84, w, h * 0.33, s * 0.07)
-  ctx.fill()
-
-  ctx.fillStyle = '#ffffff'
-  ctx.font = `800 ${Math.max(8, Math.round(h * 0.11))}px "Chakra Petch", sans-serif`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(String(mk.jerseyNumber), fx, fy - h * 0.68)
-
-  ctx.fillStyle = '#d6a47e'
-  ctx.beginPath()
-  ctx.arc(fx, fy - h * 0.92, h * 0.085, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
+  drawAthleticPlayer(ctx, {
+    x: fx,
+    y: fy,
+    height: h,
+    width: w,
+    view: 'front',
+    pose: 'marker',
+    jerseyPrimary: '#b91c1c',
+    jerseySecondary: '#fca5a5',
+    jerseyTrim: '#fef2f2',
+    shortsColor: '#1e293b',
+    sockColor: '#f8fafc',
+    sockStripe: '#b91c1c',
+    bootColor: '#0f172a',
+    bootAccent: '#f87171',
+    jerseyNumber: mk.jerseyNumber,
+    hitFlash: mk.hitFlash,
+    airborne: mk.jumpY > 0.12,
+  })
 }
 
 function drawGoalAimMarker(ctx: CanvasRenderingContext2D, state: RenderContextState): void {

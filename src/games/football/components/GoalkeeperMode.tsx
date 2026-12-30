@@ -6,6 +6,7 @@ import { checkGloveSave, createIncomingShot, getGoalkeeperSpeedScale, stepIncomi
 import { computeKeeperGoalRect } from '../online/onlinePhysics'
 import { createWind } from '../game/physics'
 import { drawOlympicSoccerBall } from '../game/ballRenderer'
+import { drawAthleticPlayer, drawProKeeperGloves } from '../game/playerRenderer'
 import type { KickType, Wind } from '../game/types'
 import {
   drawOlympicSky,
@@ -453,14 +454,20 @@ export function GoalkeeperMode({
         // 1. Batedor rival atrás da barreira
         const kickerP = projectFromKeeper(b.startX, 0, b.startZ)
         const ks = Math.max(0.28, kickerP.scale * 0.04)
-        ctx.fillStyle = '#dc2626'
-        ctx.fillRect(kickerP.x - 10 * ks, kickerP.y - 36 * ks, 20 * ks, 24 * ks)
-        ctx.fillStyle = '#f8fafc'
-        ctx.fillRect(kickerP.x - 9 * ks, kickerP.y - 14 * ks, 18 * ks, 14 * ks)
-        ctx.fillStyle = '#e0b08a'
-        ctx.beginPath()
-        ctx.arc(kickerP.x, kickerP.y - 43 * ks, 8 * ks, 0, Math.PI * 2)
-        ctx.fill()
+        drawAthleticPlayer(ctx, {
+          x: kickerP.x,
+          y: kickerP.y,
+          height: Math.max(22, 52 * ks),
+          width: Math.max(8, 17 * ks),
+          view: 'front',
+          pose: 'remote_kicker',
+          jerseyPrimary: '#dc2626',
+          jerseySecondary: '#f8fafc',
+          shortsColor: '#f8fafc',
+          sockColor: '#dc2626',
+          sockStripe: '#f8fafc',
+          jerseyNumber: 10,
+        })
 
         const drawTrailSegmentRange = (behindWall: boolean) => {
           if (b.trail.length <= 1) return
@@ -550,51 +557,21 @@ export function GoalkeeperMode({
             const fx = feetP.x
             const fy = feetP.y
 
-            // Chuteiras e pernas
-            ctx.fillStyle = '#0f172a'
-            ctx.fillRect(fx - defW * 0.34, fy - defH * 0.43, defW * 0.27, defH * 0.43)
-            ctx.fillRect(fx + defW * 0.07, fy - defH * 0.43, defW * 0.27, defH * 0.43)
-            // Meiões
-            ctx.fillStyle = country.secondary
-            ctx.fillRect(fx - defW * 0.34, fy - defH * 0.24, defW * 0.27, defH * 0.2)
-            ctx.fillRect(fx + defW * 0.07, fy - defH * 0.24, defW * 0.27, defH * 0.2)
-
-            // Calção
-            ctx.fillStyle = '#0f172a'
-            ctx.beginPath()
-            ctx.roundRect(fx - defW * 0.46, fy - defH * 0.56, defW * 0.92, defH * 0.18, defW * 0.12)
-            ctx.fill()
-
-            // Camisa da barreira (cores do seu país, totalmente opaca!)
-            ctx.fillStyle = country.primary
-            ctx.beginPath()
-            ctx.roundRect(fx - defW * 0.54, fy - defH * 0.85, defW * 1.08, defH * 0.35, defW * 0.16)
-            ctx.fill()
-            ctx.strokeStyle = 'rgba(15,23,42,0.55)'
-            ctx.lineWidth = 1.5
-            ctx.stroke()
-
-            // Faixa nos ombros
-            ctx.fillStyle = country.secondary
-            ctx.fillRect(fx - defW * 0.52, fy - defH * 0.83, defW * 0.2, defH * 0.12)
-            ctx.fillRect(fx + defW * 0.32, fy - defH * 0.83, defW * 0.2, defH * 0.12)
-
-            // Número nas costas (visão do goleiro!)
-            ctx.fillStyle = country.primary === '#f8fafc' || country.primary === '#facc15' ? '#0f172a' : '#f8fafc'
-            ctx.font = `900 ${Math.max(8, Math.round(defH * 0.13))}px "Chakra Petch", sans-serif`
-            ctx.textAlign = 'center'
-            ctx.textBaseline = 'middle'
-            ctx.fillText(String(jerseys[wi % jerseys.length]), fx, fy - defH * 0.68)
-
-            // Cabeça e cabelo
-            ctx.fillStyle = '#d8a47c'
-            ctx.beginPath()
-            ctx.arc(fx, fy - defH * 0.92, defH * 0.088, 0, Math.PI * 2)
-            ctx.fill()
-            ctx.fillStyle = '#1c1917'
-            ctx.beginPath()
-            ctx.arc(fx, fy - defH * 0.945, defH * 0.085, Math.PI, Math.PI * 2)
-            ctx.fill()
+            drawAthleticPlayer(ctx, {
+              x: fx,
+              y: fy,
+              height: defH,
+              width: defW,
+              view: 'back',
+              pose: 'wall',
+              jerseyPrimary: country.primary,
+              jerseySecondary: country.secondary,
+              shortsColor: '#0f172a',
+              sockColor: country.secondary,
+              sockStripe: country.primary,
+              jerseyNumber: jerseys[wi % jerseys.length],
+              airborne: b.wallJumpY > 0.12,
+            })
           }
         }
 
@@ -629,7 +606,7 @@ export function GoalkeeperMode({
         ctx.stroke()
         ctx.restore()
       }
-      drawKeeperGloves(
+      drawProKeeperGloves(
         ctx,
         gloveScreen.x,
         gloveScreen.y,
@@ -800,83 +777,4 @@ export function GoalkeeperMode({
       )}
     </div>
   )
-}
-
-function drawKeeperGloves(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  scale: number,
-  tilt: number,
-  accent: string,
-  flash: boolean,
-  catching: boolean
-) {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.rotate(tilt)
-  ctx.scale(scale, scale)
-
-  const spread = catching ? 20 : 28
-  const palmColor = flash ? '#fef08a' : '#f8fafc'
-  const gripColor = flash ? '#fde047' : '#a3e635'
-
-  for (const side of [-1, 1]) {
-    ctx.save()
-    ctx.translate(side * spread, 0)
-    ctx.scale(side, 1)
-
-    // Sombra suave
-    ctx.fillStyle = 'rgba(0,0,0,0.34)'
-    ctx.beginPath()
-    ctx.roundRect(-14, -20, 32, 46, 12)
-    ctx.fill()
-
-    // Dedos (4)
-    ctx.fillStyle = palmColor
-    ctx.strokeStyle = '#0f172a'
-    ctx.lineWidth = 2
-    const fX = [-12, -4, 4, 12]
-    const fH = [22, 26, 25, 20]
-    for (let i = 0; i < 4; i++) {
-      ctx.beginPath()
-      ctx.roundRect(fX[i] - 3.5, -28 - (fH[i] - 20) * 0.5, 7.5, fH[i], 4)
-      ctx.fill()
-      ctx.stroke()
-    }
-
-    // Polegar apontando para dentro
-    ctx.save()
-    ctx.translate(-15, -2)
-    ctx.rotate(-0.55)
-    ctx.beginPath()
-    ctx.roundRect(-4.5, -14, 9, 18, 4.5)
-    ctx.fill()
-    ctx.stroke()
-    ctx.restore()
-
-    // Palma principal
-    ctx.fillStyle = palmColor
-    ctx.beginPath()
-    ctx.roundRect(-16, -16, 32, 34, 9)
-    ctx.fill()
-    ctx.stroke()
-
-    // Área aderente verde-limão
-    ctx.fillStyle = gripColor
-    ctx.beginPath()
-    ctx.roundRect(-11, -11, 22, 22, 6)
-    ctx.fill()
-
-    // Munhequeira com cor do país
-    ctx.fillStyle = accent
-    ctx.beginPath()
-    ctx.roundRect(-14, 16, 28, 12, 4)
-    ctx.fill()
-    ctx.stroke()
-
-    ctx.restore()
-  }
-
-  ctx.restore()
 }
