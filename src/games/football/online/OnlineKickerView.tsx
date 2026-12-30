@@ -58,6 +58,17 @@ function getKickIcon(type: KickType) {
   }
 }
 
+function applyKeeperDivePose(keeper: GoalkeeperState, gloveX: number, gloveY: number): void {
+  const diveDir: -1 | 0 | 1 = Math.abs(gloveX) < 0.45 ? 0 : gloveX > 0 ? 1 : -1
+  const diveProgress = diveDir !== 0 ? Math.min(1, Math.abs(gloveX) / 2.2) : 0
+  keeper.diving = diveDir !== 0 || gloveY > 1.55
+  keeper.diveDir = diveDir
+  keeper.diveProgress = diveProgress
+  keeper.diveHeight = gloveY > 1.55 ? 'high' : gloveY < 0.85 ? 'low' : 'mid'
+  keeper.x = gloveX - diveDir * 0.42 * diveProgress
+  keeper.y = Math.max(0, Math.min(0.85, gloveY - 0.98))
+}
+
 export function OnlineKickerView({
   round,
   isActiveKicker,
@@ -219,14 +230,41 @@ export function OnlineKickerView({
     roundResultRef.current = roundResult
     const st = stateRef.current
     st.phase = 'result'
-    st.keeper.x = roundResult.gloveX
-    st.keeper.y = Math.max(0, roundResult.gloveY - 0.95)
+    applyKeeperDivePose(st.keeper, roundResult.gloveX, roundResult.gloveY)
+
+    const spawnSaveBurst = (x: number, y: number, z: number, color: string, count: number) => {
+      for (let i = 0; i < count; i++) {
+        st.particles.push({
+          x,
+          y,
+          z,
+          vx: (Math.random() - 0.5) * 6.5,
+          vy: 1.0 + Math.random() * 4.5,
+          vz: 1.5 + Math.random() * 4.5,
+          color: i % 2 === 0 ? color : '#ffffff',
+          size: 0.075,
+          life: 0.65,
+          maxLife: 0.65,
+          gravity: 9.0,
+          shape: 'confetti',
+          rot: Math.random() * 6,
+          vRot: (Math.random() - 0.5) * 10,
+        })
+      }
+    }
+
     if (roundResult.isGoal) {
       soundEngine.playNetSwish()
       soundEngine.playGoalCheer(roundResult.isTopCorner)
       st.crowdExcitement = 1
       st.shake = 0.16
       if (st.onlineBall) {
+        st.onlineBall.active = true
+        st.onlineBall.resolved = true
+        st.onlineBall.outcome = 'goal'
+        if (st.onlineBall.pos.z > 0) {
+          st.onlineBall.vel.z = Math.min(st.onlineBall.vel.z, -16)
+        }
         st.ripples.push({
           x: st.onlineBall.pos.x,
           y: Math.min(GOAL_HEIGHT - 0.2, Math.max(0.3, st.onlineBall.pos.y)),
@@ -254,24 +292,58 @@ export function OnlineKickerView({
           vRot: (Math.random() - 0.5) * 8,
         })
       }
-    } else if (roundResult.outcome === 'saved_catch' || roundResult.outcome === 'saved_parry') {
+    } else if (roundResult.outcome === 'saved_catch') {
       soundEngine.playSave(0.95)
       st.keeper.gloveFlash = 1
       st.shake = 0.1
-      if (st.onlineBall && roundResult.outcome === 'saved_catch') {
+      if (st.onlineBall) {
         st.onlineBall.active = false
-        st.onlineBall.pos.x = roundResult.gloveX
-        st.onlineBall.pos.y = roundResult.gloveY
-        st.onlineBall.pos.z = 0.22
+        st.onlineBall.touchedKeeper = true
+        st.onlineBall.resolved = true
+        st.onlineBall.outcome = 'saved_catch'
+        st.onlineBall.pos = { x: roundResult.gloveX, y: roundResult.gloveY, z: 0.28 }
+        st.onlineBall.vel = { x: 0, y: 0, z: 0 }
+        st.onlineBall.trail = st.onlineBall.trail.filter((pt) => pt.z >= 0.22)
       }
+      spawnSaveBurst(roundResult.gloveX, roundResult.gloveY, 0.28, '#4ade80', 16)
+    } else if (roundResult.outcome === 'saved_parry') {
+      soundEngine.playSave(1.0)
+      st.keeper.gloveFlash = 1
+      st.shake = 0.12
+      if (st.onlineBall) {
+        st.onlineBall.active = true
+        st.onlineBall.touchedKeeper = true
+        st.onlineBall.resolved = true
+        st.onlineBall.outcome = 'saved_parry'
+        st.onlineBall.pos = { x: roundResult.gloveX, y: roundResult.gloveY, z: 0.32 }
+        st.onlineBall.vel = {
+          x: (roundResult.gloveX >= 0 ? 1 : -1) * 7.8,
+          y: 4.8,
+          z: 9.2,
+        }
+        st.onlineBall.trail = st.onlineBall.trail.filter((pt) => pt.z >= 0.22)
+      }
+      spawnSaveBurst(roundResult.gloveX, roundResult.gloveY, 0.32, '#fde047', 18)
     } else if (roundResult.outcome === 'wall') {
       soundEngine.playWallHit(0.9)
       st.shake = 0.12
+      if (st.onlineBall && st.onlineBall.outcome === 'goal') {
+        st.onlineBall.pos.z = Math.max(0.28, st.onlineBall.pos.z)
+        st.onlineBall.outcome = 'wall'
+      }
     } else if (roundResult.outcome === 'post') {
       soundEngine.playPostClang(0.95)
       st.shake = 0.14
+      if (st.onlineBall && st.onlineBall.outcome === 'goal') {
+        st.onlineBall.pos.z = Math.max(0.28, st.onlineBall.pos.z)
+        st.onlineBall.outcome = 'post'
+      }
     } else {
       soundEngine.playMissGroan()
+      if (st.onlineBall && st.onlineBall.outcome === 'goal') {
+        st.onlineBall.pos.z = Math.max(0.28, st.onlineBall.pos.z)
+        st.onlineBall.outcome = roundResult.outcome
+      }
     }
   }, [roundResult, round.roundIndex])
 
@@ -325,7 +397,7 @@ export function OnlineKickerView({
       spinX: launch.spinX,
       spinY: launch.spinY,
       knucklePhase: launch.knucklePhase,
-      speedKmh: launch.speedKmh,
+      speedKmh: Math.round(launch.speedKmh * 1.15),
       tacticalTitle: tac.title,
       tacticalRating: tac.rating,
     })
@@ -363,15 +435,17 @@ export function OnlineKickerView({
       // Atualiza goleiro remoto suavemente com as coordenadas transmitidas ao vivo!
       if (!roundResultRef.current) {
         const targetX = liveGloveRef.current.gx
-        const targetY = Math.max(0, liveGloveRef.current.gy - 0.92)
+        const targetY = Math.max(0, Math.min(0.85, liveGloveRef.current.gy - 0.96))
         const prevX = st.keeper.x
         st.keeper.x += (targetX - st.keeper.x) * Math.min(1, dt * 18)
         st.keeper.y += (targetY - st.keeper.y) * Math.min(1, dt * 18)
         const dx = st.keeper.x - prevX
-        st.keeper.diving = Math.abs(dx) > 0.04 || Math.abs(st.keeper.y) > 0.35
-        st.keeper.diveDir = Math.abs(dx) < 0.015 ? 0 : dx > 0 ? 1 : -1
+        const extended = Math.abs(targetX) > 0.75 || liveGloveRef.current.gy > 1.55
+        st.keeper.diving = extended || Math.abs(dx) > 0.03
+        st.keeper.diveDir =
+          Math.abs(dx) >= 0.015 ? (dx > 0 ? 1 : -1) : Math.abs(targetX) > 0.75 ? (targetX > 0 ? 1 : -1) : 0
         st.keeper.diveHeight = liveGloveRef.current.gy > 1.55 ? 'high' : liveGloveRef.current.gy < 0.85 ? 'low' : 'mid'
-        st.keeper.diveProgress = st.keeper.diving ? 0.65 : 0
+        st.keeper.diveProgress = st.keeper.diving ? Math.min(0.85, Math.max(0.35, Math.abs(targetX) / 2.2)) : 0
       }
 
       // Barras oscilantes do modo Clássico
@@ -415,7 +489,12 @@ export function OnlineKickerView({
           st.onlineBall,
           st.onlineWall,
           round.wind,
-          { checkGloves: false, gloveX: liveGloveRef.current.gx, gloveY: liveGloveRef.current.gy },
+          {
+            checkGloves: false,
+            gloveX: liveGloveRef.current.gx,
+            gloveY: liveGloveRef.current.gy,
+            holdAtGoalLine: !roundResultRef.current,
+          },
           {
             onWallHit: () => {
               if (!roundResultRef.current) {

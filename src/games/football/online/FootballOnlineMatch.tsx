@@ -212,8 +212,8 @@ export function FootballOnlineMatch({
         )}
       </div>
 
-        {/* Tipo de chute quando disparado (visível pro goleiro/espectador!) */}
-        {activeShot && !activeResult && (
+        {/* Tipo de chute quando disparado (visível apenas pro batedor/espectador — sem spoiler pro goleiro!) */}
+        {!isKeeper && activeShot && !activeResult && (
           <div
             className="on-shot-chip oh-glass"
             style={{ borderColor: KICK_PROFILES[activeShot.kickType].color }}

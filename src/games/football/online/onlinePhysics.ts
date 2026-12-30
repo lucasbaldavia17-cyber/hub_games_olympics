@@ -153,19 +153,22 @@ export function createOnlineBallFromShot(
   }
 }
 
+export const ONLINE_TIME_SCALE = 1.42
+export const ONLINE_MAX_GLOVE_SPEED = 11.8
+
 export function checkOnlineGloveSave(
   x: number,
   y: number,
   gloveX: number,
   gloveY: number,
-  rx = 0.84,
-  ry = 0.58
+  rx = 0.64,
+  ry = 0.46
 ): 'saved_catch' | 'saved_parry' | null {
   const dx = (x - gloveX) / rx
   const dy = (y - gloveY) / ry
   const d = Math.hypot(dx, dy)
-  if (d <= 0.65) return 'saved_catch'
-  if (d <= 1.06) return 'saved_parry'
+  if (d <= 0.62) return 'saved_catch'
+  if (d <= 1.02) return 'saved_parry'
   return null
 }
 
@@ -181,6 +184,7 @@ export interface StepOnlineOptions {
   checkGloves: boolean
   gloveX: number
   gloveY: number
+  holdAtGoalLine?: boolean
 }
 
 /**
@@ -195,7 +199,7 @@ export function stepOnlineBall(
   cb: StepOnlineCallbacks
 ): void {
   const profile = KICK_PROFILES[ball.kickType]
-  let remaining = dt
+  let remaining = dt * ONLINE_TIME_SCALE
 
   for (const def of wall) {
     if (def.hitFlash > 0) def.hitFlash = Math.max(0, def.hitFlash - dt * 3.5)
@@ -423,6 +427,34 @@ export function stepOnlineBall(
     }
 
     // 6. Cruzamento da linha do gol (z = 0) — sem zona morta!
+    // No cliente do batedor (holdAtGoalLine), segura bolas no alvo em z=0.22 até o resultado oficial do goleiro chegar!
+    if (
+      opts.holdAtGoalLine &&
+      !ball.resolved &&
+      ball.vel.z < 0 &&
+      prevZ > 0.22 &&
+      ball.pos.z <= 0.22
+    ) {
+      const tTo0 = (prevZ - 0) / Math.max(1e-5, prevZ - ball.pos.z)
+      const projX = prevX + (ball.pos.x - prevX) * tTo0
+      const projY = prevY + (ball.pos.y - prevY) * tTo0
+      const insideX = Math.abs(projX) <= GOAL_HALF_W - BALL_RADIUS * 0.22
+      const insideY = projY >= 0 && projY <= GOAL_HEIGHT - BALL_RADIUS * 0.18
+      if (insideX && insideY) {
+        const isTopCorner = projY >= 1.72 && Math.abs(projX) >= 2.25
+        const tHold = (prevZ - 0.22) / Math.max(1e-5, prevZ - ball.pos.z)
+        ball.pos.x = prevX + (ball.pos.x - prevX) * tHold
+        ball.pos.y = prevY + (ball.pos.y - prevY) * tHold
+        ball.pos.z = 0.22
+        ball.active = false
+        ball.resolved = true
+        ball.outcome = 'goal'
+        ball.isTopCorner = isTopCorner
+        cb.onResolve?.('goal', isTopCorner, ball.passedUnderWall)
+        break
+      }
+    }
+
     if (!ball.resolved && prevZ > 0 && ball.pos.z <= 0) {
       const denom = Math.max(1e-5, prevZ - ball.pos.z)
       const t = Math.max(0, Math.min(1, prevZ / denom))
@@ -434,6 +466,17 @@ export function stepOnlineBall(
 
       if (insideX && insideY) {
         const isTopCorner = yAt0 >= 1.72 && Math.abs(xAt0) >= 2.25
+        if (opts.holdAtGoalLine) {
+          ball.pos.x = xAt0
+          ball.pos.y = yAt0
+          ball.pos.z = 0.22
+          ball.active = false
+          ball.resolved = true
+          ball.outcome = 'goal'
+          ball.isTopCorner = isTopCorner
+          cb.onResolve?.('goal', isTopCorner, ball.passedUnderWall)
+          break
+        }
         ball.resolved = true
         ball.outcome = 'goal'
         ball.isTopCorner = isTopCorner
