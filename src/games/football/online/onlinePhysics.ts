@@ -153,22 +153,21 @@ export function createOnlineBallFromShot(
   }
 }
 
-export const ONLINE_TIME_SCALE = 1.42
-export const ONLINE_MAX_GLOVE_SPEED = 11.8
+export const ONLINE_TIME_SCALE = 1.21
 
 export function checkOnlineGloveSave(
   x: number,
   y: number,
   gloveX: number,
   gloveY: number,
-  rx = 0.64,
-  ry = 0.46
+  rx = 0.72,
+  ry = 0.52
 ): 'saved_catch' | 'saved_parry' | null {
   const dx = (x - gloveX) / rx
   const dy = (y - gloveY) / ry
   const d = Math.hypot(dx, dy)
-  if (d <= 0.62) return 'saved_catch'
-  if (d <= 1.02) return 'saved_parry'
+  if (d <= 0.64) return 'saved_catch'
+  if (d <= 1.06) return 'saved_parry'
   return null
 }
 

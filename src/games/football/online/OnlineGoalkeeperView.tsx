@@ -21,7 +21,6 @@ import {
   computeKeeperGoalRect,
   createOnlineBallFromShot,
   createOnlineWallState,
-  ONLINE_MAX_GLOVE_SPEED,
   ONLINE_TIME_SCALE,
   pointerToKeeperWorld,
   projectFromKeeperWorld,
@@ -58,7 +57,6 @@ export function OnlineGoalkeeperView({
   const onResolveRef = useRef(onResolveShot)
   const isActiveRef = useRef(isActiveKeeper)
   const lastEmitRef = useRef(0)
-  const lastEmittedPosRef = useRef({ gx: 0, gy: 1.15 })
 
   liveGloveRef.current = liveGlove
   onGloveMoveRef.current = onGloveMove
@@ -71,8 +69,6 @@ export function OnlineGoalkeeperView({
   const stateRef = useRef({
     gloveX: 0,
     gloveY: 1.15,
-    targetGloveX: 0,
-    targetGloveY: 1.15,
     prevGloveX: 0,
     gloveTilt: 0,
     catchAnim: 0,
@@ -95,9 +91,6 @@ export function OnlineGoalkeeperView({
     st.onlineWall = createOnlineWallState(round.wallDefenders)
     st.gloveX = 0
     st.gloveY = 1.15
-    st.targetGloveX = 0
-    st.targetGloveY = 1.15
-    lastEmittedPosRef.current = { gx: 0, gy: 1.15 }
     st.catchAnim = 0
     st.parryFlash = 0
     st.shake = 0
@@ -199,31 +192,10 @@ export function OnlineGoalkeeperView({
       const { left, top, bottom } = gr
       st.goalRect = gr
 
-      // Move as luvas com velocidade física realista (sem teleporte instantâneo entre as traves!)
+      // Se espectador, segue as luvas transmitidas pelo goleiro ao vivo
       if (!isActiveRef.current) {
         st.gloveX += (liveGloveRef.current.gx - st.gloveX) * Math.min(1, dt * 18)
         st.gloveY += (liveGloveRef.current.gy - st.gloveY) * Math.min(1, dt * 18)
-      } else {
-        const dxG = st.targetGloveX - st.gloveX
-        const dyG = st.targetGloveY - st.gloveY
-        const distG = Math.hypot(dxG, dyG)
-        const maxStep = ONLINE_MAX_GLOVE_SPEED * dt
-        if (distG <= maxStep) {
-          st.gloveX = st.targetGloveX
-          st.gloveY = st.targetGloveY
-        } else if (distG > 1e-4) {
-          st.gloveX += (dxG / distG) * maxStep
-          st.gloveY += (dyG / distG) * maxStep
-        }
-        const now = performance.now()
-        if (
-          now - lastEmitRef.current >= 40 &&
-          Math.hypot(st.gloveX - lastEmittedPosRef.current.gx, st.gloveY - lastEmittedPosRef.current.gy) > 0.015
-        ) {
-          lastEmitRef.current = now
-          lastEmittedPosRef.current = { gx: st.gloveX, gy: st.gloveY }
-          onGloveMoveRef.current(st.gloveX, st.gloveY)
-        }
       }
 
       const gxVel = (st.gloveX - st.prevGloveX) / dt
@@ -467,23 +439,9 @@ export function OnlineGoalkeeperView({
       ctx.lineTo(left + gW, bottom)
       ctx.stroke()
 
-      // Alvo sutil onde o dedo/mouse pediu para as luvas irem durante o mergulho
-      if (isActiveRef.current && Math.hypot(st.targetGloveX - st.gloveX, st.targetGloveY - st.gloveY) > 0.25) {
-        const tgtS = projectFromKeeperWorld(st.targetGloveX, st.targetGloveY, 0, st.goalRect)
-        ctx.save()
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)'
-        ctx.lineWidth = 2
-        ctx.setLineDash([5, 4])
-        ctx.beginPath()
-        ctx.arc(tgtS.x, tgtS.y, 16, 0, Math.PI * 2)
-        ctx.stroke()
-        ctx.restore()
-      }
-
-      // Duas luvinhas! (escala 0.84 alinhada 1:1 com a hitbox online 0.64 × 0.46)
+      // Duas luvinhas!
       const gloveScreen = projectFromKeeperWorld(st.gloveX, st.gloveY, 0, st.goalRect)
-      const gloveScale =
-        (w < h ? Math.max(0.76, Math.min(1.16, gW / 500)) : Math.max(0.78, Math.min(1.22, gW / 760))) * 0.84
+      const gloveScale = w < h ? Math.max(0.76, Math.min(1.16, gW / 500)) : Math.max(0.78, Math.min(1.22, gW / 760))
       if (w < h) {
         ctx.save()
         ctx.strokeStyle = st.parryFlash > 0.1 ? 'rgba(253, 224, 71, 0.7)' : 'rgba(163, 230, 53, 0.32)'
@@ -524,8 +482,14 @@ export function OnlineGoalkeeperView({
     const touchLift = e.pointerType === 'touch' ? 52 : 0
     const py = e.clientY - rect.top - touchLift
     const world = pointerToKeeperWorld(px, py, st.goalRect)
-    st.targetGloveX = world.x
-    st.targetGloveY = world.y
+    st.gloveX = world.x
+    st.gloveY = world.y
+
+    const now = performance.now()
+    if (now - lastEmitRef.current >= 40) {
+      lastEmitRef.current = now
+      onGloveMoveRef.current(world.x, world.y)
+    }
   }
 
   return (

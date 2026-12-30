@@ -398,7 +398,7 @@ export function OnlineKickerView({
       spinX: launch.spinX,
       spinY: launch.spinY,
       knucklePhase: launch.knucklePhase,
-      speedKmh: Math.round(launch.speedKmh * 1.15 * paceRatio),
+      speedKmh: Math.round(launch.speedKmh * paceRatio),
       tacticalTitle: tac.title,
       tacticalRating: tac.rating,
     })

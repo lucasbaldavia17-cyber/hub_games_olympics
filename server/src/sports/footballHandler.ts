@@ -24,9 +24,9 @@ const DEFENDER_GAP = 0.58
 const SHOT_CLOCK_MS = 25000
 const FLYING_FALLBACK_MS = 6000
 const NEXT_TURN_DELAY_MS = 2900
-const BASE_ONLINE_SPEED_SCALE = 1.42
-const SPEED_STEP_PER_SAVE = 0.09
-const MAX_ONLINE_SPEED_SCALE = 2.05
+const BASE_ONLINE_SPEED_SCALE = 1.21
+const SPEED_STEP_PER_SAVE = 0.08
+const MAX_ONLINE_SPEED_SCALE = 1.74
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v))

@@ -210,7 +210,7 @@ export function FootballOnlineMatch({
                 marginLeft: 4,
               }}
             >
-              🔥 +{Math.round(((round.speedScale ?? 1.42) / 1.42 - 1) * 100)}%
+              🔥 +{Math.round(((round.speedScale ?? 1.21) / 1.21 - 1) * 100)}%
             </span>
           )}
         </div>
