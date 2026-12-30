@@ -24,6 +24,9 @@ const DEFENDER_GAP = 0.58
 const SHOT_CLOCK_MS = 25000
 const FLYING_FALLBACK_MS = 6000
 const NEXT_TURN_DELAY_MS = 2900
+const BASE_ONLINE_SPEED_SCALE = 1.42
+const SPEED_STEP_PER_SAVE = 0.09
+const MAX_ONLINE_SPEED_SCALE = 2.05
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v))
@@ -202,6 +205,13 @@ export class FootballMatchController {
     const skyThemes: SkyTheme[] = ['night', 'sunset', 'twilight', 'day']
     const skyTheme = skyThemes[Math.floor(Math.random() * skyThemes.length)]
 
+    const history = [...(room.footballMatch?.historyA ?? []), ...(room.footballMatch?.historyB ?? [])]
+    const saveCount = history.filter((o) => o === 'saved_catch' || o === 'saved_parry').length
+    const speedScale = Math.min(
+      MAX_ONLINE_SPEED_SCALE,
+      +(BASE_ONLINE_SPEED_SCALE + saveCount * SPEED_STEP_PER_SAVE).toFixed(2)
+    )
+
     return {
       roundIndex: turnIndex,
       turnNumber: turnIndex + 1,
@@ -222,6 +232,8 @@ export class FootballMatchController {
       skyTheme,
       shotClockMs: SHOT_CLOCK_MS,
       startedAt: Date.now(),
+      saveCount,
+      speedScale,
     }
   }
 
@@ -282,7 +294,7 @@ export class FootballMatchController {
       spinX: clamp(Number(payload.spinX) || 0, -20, 20),
       spinY: clamp(Number(payload.spinY) || 0, -20, 20),
       knucklePhase: Number(payload.knucklePhase) || 0,
-      speedKmh: clamp(Math.round(Number(payload.speedKmh) || 0), 20, 160),
+      speedKmh: clamp(Math.round(Number(payload.speedKmh) || 0), 20, 185),
       tacticalTitle: String(payload.tacticalTitle || 'Cobrança').slice(0, 48),
       tacticalRating: payload.tacticalRating || 'neutral',
     }

@@ -77,6 +77,8 @@ export interface FootballRoundSetup {
   skyTheme: SkyTheme
   shotClockMs: number
   startedAt: number
+  saveCount: number
+  speedScale: number
 }
 
 export interface FootballShotPayload {

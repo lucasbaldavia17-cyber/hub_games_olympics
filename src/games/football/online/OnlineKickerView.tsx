@@ -23,7 +23,7 @@ import type {
   FootballRoundSetup,
   FootballShotPayload,
 } from '../../../multiplayer/types'
-import { createOnlineBallFromShot, createOnlineWallState, stepOnlineBall, type OnlineBallState, type OnlineWallState } from './onlinePhysics'
+import { createOnlineBallFromShot, createOnlineWallState, ONLINE_TIME_SCALE, stepOnlineBall, type OnlineBallState, type OnlineWallState } from './onlinePhysics'
 
 interface OnlineKickerViewProps {
   round: FootballRoundSetup
@@ -390,6 +390,7 @@ export function OnlineKickerView({
     // Garante avaliação sem jitter aleatório para sincronia exata entre clientes
     const cleanTac = { ...tac, rating: tac.rating === 'poor' ? 'neutral' : tac.rating } as typeof tac
     const launch = computeLaunchParams(kType, aimNorm, heightNorm, curveNorm, cleanTac, round.situation, round.ballStart)
+    const paceRatio = (round.speedScale ?? ONLINE_TIME_SCALE) / ONLINE_TIME_SCALE
     onShootRef.current({
       roundIndex: round.roundIndex,
       kickType: kType,
@@ -397,7 +398,7 @@ export function OnlineKickerView({
       spinX: launch.spinX,
       spinY: launch.spinY,
       knucklePhase: launch.knucklePhase,
-      speedKmh: Math.round(launch.speedKmh * 1.15),
+      speedKmh: Math.round(launch.speedKmh * 1.15 * paceRatio),
       tacticalTitle: tac.title,
       tacticalRating: tac.rating,
     })
@@ -494,6 +495,7 @@ export function OnlineKickerView({
             gloveX: liveGloveRef.current.gx,
             gloveY: liveGloveRef.current.gy,
             holdAtGoalLine: !roundResultRef.current,
+            timeScale: round.speedScale ?? ONLINE_TIME_SCALE,
           },
           {
             onWallHit: () => {

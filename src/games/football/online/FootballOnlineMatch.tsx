@@ -201,6 +201,18 @@ export function FootballOnlineMatch({
           <span className="on-wind-mini">
             <WindIcon size={12} color="#38bdf8" /> {Math.round(round.wind.speed * 3.6)} km/h
           </span>
+          {(round.saveCount ?? 0) > 0 && (
+            <span
+              title={`${round.saveCount} defesa(s) — chutes mais rápidos!`}
+              style={{
+                color: '#fbbf24',
+                fontWeight: 800,
+                marginLeft: 4,
+              }}
+            >
+              🔥 +{Math.round(((round.speedScale ?? 1.42) / 1.42 - 1) * 100)}%
+            </span>
+          )}
         </div>
         {isSpectator && (
           <button

@@ -185,6 +185,7 @@ export interface StepOnlineOptions {
   gloveX: number
   gloveY: number
   holdAtGoalLine?: boolean
+  timeScale?: number
 }
 
 /**
@@ -199,7 +200,7 @@ export function stepOnlineBall(
   cb: StepOnlineCallbacks
 ): void {
   const profile = KICK_PROFILES[ball.kickType]
-  let remaining = dt * ONLINE_TIME_SCALE
+  let remaining = dt * (opts.timeScale ?? ONLINE_TIME_SCALE)
 
   for (const def of wall) {
     if (def.hitFlash > 0) def.hitFlash = Math.max(0, def.hitFlash - dt * 3.5)

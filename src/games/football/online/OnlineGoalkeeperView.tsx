@@ -22,6 +22,7 @@ import {
   createOnlineBallFromShot,
   createOnlineWallState,
   ONLINE_MAX_GLOVE_SPEED,
+  ONLINE_TIME_SCALE,
   pointerToKeeperWorld,
   projectFromKeeperWorld,
   stepOnlineBall,
@@ -236,7 +237,12 @@ export function OnlineGoalkeeperView({
           st.onlineBall,
           st.onlineWall,
           round.wind,
-          { checkGloves: isActiveRef.current && !st.resolvedSent, gloveX: st.gloveX, gloveY: st.gloveY },
+          {
+            checkGloves: isActiveRef.current && !st.resolvedSent,
+            gloveX: st.gloveX,
+            gloveY: st.gloveY,
+            timeScale: round.speedScale ?? ONLINE_TIME_SCALE,
+          },
           {
             onWallHit: (pos) => {
               const p = projectFromKeeperWorld(pos.x, pos.y, pos.z, st.goalRect)
