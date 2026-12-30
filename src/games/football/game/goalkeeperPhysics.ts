@@ -27,7 +27,12 @@ export interface IncomingBall {
   wallHasJumped: boolean
   trail: Array<{ x: number; y: number; z: number }>
   speedKmh: number
+  speedScale: number
   flightTime: number
+}
+
+export function getGoalkeeperSpeedScale(wave: number): number {
+  return Math.min(2.16, +(1.12 + Math.max(0, wave - 1) * 0.13).toFixed(2))
 }
 
 export type GloveCheckResult = 'catch' | 'parry' | 'miss'
@@ -88,6 +93,7 @@ function buildCandidateShot(
     vy = Math.max(0.35, Math.min(vy, 1.55))
   }
 
+  const speedScale = getGoalkeeperSpeedScale(wave)
   return {
     pos: { x: startX, y: BALL_RADIUS, z: startZ },
     vel: { x: vx, y: vy, z: vz },
@@ -113,7 +119,8 @@ function buildCandidateShot(
     wallWillJump,
     wallHasJumped: false,
     trail: [{ x: startX, y: BALL_RADIUS, z: startZ }],
-    speedKmh: Math.round(Math.hypot(vx, vy, vz) * 3.6),
+    speedKmh: Math.round(Math.hypot(vx, vy, vz) * 3.6 * speedScale),
+    speedScale,
     flightTime,
   }
 }
@@ -238,8 +245,9 @@ export function createIncomingShot(wave: number, wind: Wind): IncomingBall {
 export function stepIncomingBall(dt: number, ball: IncomingBall, wind: Wind): void {
   if (!ball.active) return
   const profile = KICK_PROFILES[ball.kickType]
-  const sub = 4
-  const h = dt / sub
+  const scaledDt = dt * (ball.speedScale || 1)
+  const sub = Math.max(4, Math.ceil(scaledDt / (1 / 240)))
+  const h = scaledDt / sub
 
   for (let i = 0; i < sub; i++) {
     // Salto da barreira começa cedo para permitir bolas rasteiras passarem de fato por baixo!

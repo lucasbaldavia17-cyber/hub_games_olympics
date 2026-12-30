@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Heart, RotateCcw, Shield, Trophy, Volume2, VolumeX, Wind as WindIcon } from 'lucide-react'
 import { soundEngine } from '../game/audio'
 import { BALL_RADIUS, GOAL_HALF_W, GOAL_HEIGHT, KICK_PROFILES } from '../game/constants'
-import { checkGloveSave, createIncomingShot, stepIncomingBall, type IncomingBall } from '../game/goalkeeperPhysics'
+import { checkGloveSave, createIncomingShot, getGoalkeeperSpeedScale, stepIncomingBall, type IncomingBall } from '../game/goalkeeperPhysics'
 import { computeKeeperGoalRect } from '../online/onlinePhysics'
 import { createWind } from '../game/physics'
 import type { KickType, Wind } from '../game/types'
@@ -315,7 +315,7 @@ export function GoalkeeperMode({
               y: prevY + (b.pos.y - prevY) * t,
               z: sampleZ,
             }
-            const res = checkGloveSave(samplePos, st.gloveX, st.gloveY, 0.84, 0.58)
+            const res = checkGloveSave(samplePos, st.gloveX, st.gloveY, 0.76, 0.54)
             if (res === 'catch') {
               hit = 'catch'
               break
@@ -743,7 +743,17 @@ export function GoalkeeperMode({
           >
             {KICK_BADGE_LABELS[activeKick]}
           </div>
-          <div className="oh-pill-box oh-glass">Nível <strong>{wave}</strong></div>
+          <div className="oh-pill-box oh-glass">
+            Nível <strong>{wave}</strong>
+            {wave >= 2 && (() => {
+              const sc = getGoalkeeperSpeedScale(wave)
+              return (
+                <span style={{ color: sc >= 1.7 ? '#f87171' : '#fbbf24', fontWeight: 800, marginLeft: 4 }}>
+                  • ⚡ {sc.toFixed(2)}×
+                </span>
+              )
+            })()}
+          </div>
         </div>
       )}
 
