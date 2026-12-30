@@ -12,6 +12,7 @@ import {
 } from './constants'
 import { aimTargetFromNormalized, projectPoint } from './projection'
 import { simulatePreviewCurve } from './physics'
+import { drawOlympicSoccerBall } from './ballRenderer'
 import type {
   BallState,
   BoxMarker,
@@ -1246,57 +1247,11 @@ function drawBall(ctx: CanvasRenderingContext2D, state: RenderContextState): voi
   }
 
   const r = Math.max(4.5, BALL_RADIUS * p.scale)
-  ctx.save()
-  ctx.translate(p.x, p.y)
-
-  // Halo sutil colorido em tipos especiais em voo
-  if (ball.active) {
-    const profile = KICK_PROFILES[ball.kickType]
-    const glow = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.9)
-    glow.addColorStop(0, `${profile.color}66`)
-    glow.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = glow
-    ctx.beginPath()
-    ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2)
-    ctx.fill()
-  }
-
-  // Esfera 3D da bola
-  const ballGrad = ctx.createRadialGradient(-r * 0.32, -r * 0.32, r * 0.12, 0, 0, r)
-  ballGrad.addColorStop(0, '#ffffff')
-  ballGrad.addColorStop(0.68, '#e2e8f0')
-  ballGrad.addColorStop(1, '#64748b')
-  ctx.fillStyle = ballGrad
-  ctx.beginPath()
-  ctx.arc(0, 0, r, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Gomos pretos rotacionados
-  ctx.save()
-  ctx.beginPath()
-  ctx.arc(0, 0, r, 0, Math.PI * 2)
-  ctx.clip()
-  ctx.rotate(ball.rotAngle)
-  ctx.fillStyle = '#0f172a'
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2
-    ctx.beginPath()
-    ctx.arc(Math.cos(a) * r * 0.65, Math.sin(a) * r * 0.65, r * 0.25, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  ctx.beginPath()
-  ctx.arc(0, 0, r * 0.27, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-
-  // Contorno suave
-  ctx.strokeStyle = 'rgba(15,23,42,0.55)'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.arc(0, 0, r, 0, Math.PI * 2)
-  ctx.stroke()
-
-  ctx.restore()
+  drawOlympicSoccerBall(ctx, p.x, p.y, r, ball.rotAngle, {
+    spinX: ball.spinX,
+    spinY: ball.spinY,
+    glowColor: ball.active ? KICK_PROFILES[ball.kickType].color : undefined,
+  })
 }
 
 function drawParticles(ctx: CanvasRenderingContext2D, state: RenderContextState): void {

@@ -5,6 +5,7 @@ import { BALL_RADIUS, GOAL_HALF_W, GOAL_HEIGHT, KICK_PROFILES } from '../game/co
 import { checkGloveSave, createIncomingShot, getGoalkeeperSpeedScale, stepIncomingBall, type IncomingBall } from '../game/goalkeeperPhysics'
 import { computeKeeperGoalRect } from '../online/onlinePhysics'
 import { createWind } from '../game/physics'
+import { drawOlympicSoccerBall } from '../game/ballRenderer'
 import type { KickType, Wind } from '../game/types'
 import {
   drawOlympicSky,
@@ -498,7 +499,10 @@ export function GoalkeeperMode({
           if (st.catchAnim === 0) {
             const bp = projectFromKeeper(b.pos.x, b.pos.y, b.pos.z)
             const r = Math.max(6, BALL_RADIUS * bp.scale)
-            drawSoccerBall(ctx, bp.x, bp.y, r, b.rotAngle)
+            drawOlympicSoccerBall(ctx, bp.x, bp.y, r, b.rotAngle, {
+              spinY: b.spinY,
+              glowColor: b.active ? profile.color : undefined,
+            })
           }
         }
 
@@ -637,7 +641,7 @@ export function GoalkeeperMode({
       )
 
       if (st.catchAnim > 0) {
-        drawSoccerBall(ctx, gloveScreen.x, gloveScreen.y, 26 * gloveScale, st.time * 0.6)
+        drawOlympicSoccerBall(ctx, gloveScreen.x, gloveScreen.y, 26 * gloveScale, st.time * 0.6)
       }
 
       drawParticles2D(ctx, st.particles)
@@ -796,37 +800,6 @@ export function GoalkeeperMode({
       )}
     </div>
   )
-}
-
-function drawSoccerBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rot: number) {
-  ctx.save()
-  ctx.translate(x, y)
-  const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r)
-  grad.addColorStop(0, '#ffffff')
-  grad.addColorStop(0.7, '#e2e8f0')
-  grad.addColorStop(1, '#64748b')
-  ctx.fillStyle = grad
-  ctx.beginPath()
-  ctx.arc(0, 0, r, 0, Math.PI * 2)
-  ctx.fill()
-
-  ctx.save()
-  ctx.beginPath()
-  ctx.arc(0, 0, r, 0, Math.PI * 2)
-  ctx.clip()
-  ctx.rotate(rot)
-  ctx.fillStyle = '#0f172a'
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2
-    ctx.beginPath()
-    ctx.arc(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, r * 0.24, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  ctx.beginPath()
-  ctx.arc(0, 0, r * 0.25, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-  ctx.restore()
 }
 
 function drawKeeperGloves(
