@@ -32,7 +32,7 @@ export interface IncomingBall {
 }
 
 export function getGoalkeeperSpeedScale(wave: number): number {
-  return Math.min(2.16, +(1.12 + Math.max(0, wave - 1) * 0.13).toFixed(2))
+  return Math.min(1.52, +(1.04 + Math.max(0, wave - 1) * 0.06).toFixed(2))
 }
 
 export type GloveCheckResult = 'catch' | 'parry' | 'miss'

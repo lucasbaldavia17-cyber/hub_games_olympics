@@ -315,7 +315,7 @@ export function GoalkeeperMode({
               y: prevY + (b.pos.y - prevY) * t,
               z: sampleZ,
             }
-            const res = checkGloveSave(samplePos, st.gloveX, st.gloveY, 0.76, 0.54)
+            const res = checkGloveSave(samplePos, st.gloveX, st.gloveY, 0.8, 0.56)
             if (res === 'catch') {
               hit = 'catch'
               break
@@ -748,7 +748,7 @@ export function GoalkeeperMode({
             {wave >= 2 && (() => {
               const sc = getGoalkeeperSpeedScale(wave)
               return (
-                <span style={{ color: sc >= 1.7 ? '#f87171' : '#fbbf24', fontWeight: 800, marginLeft: 4 }}>
+                <span style={{ color: sc >= 1.38 ? '#f87171' : '#fbbf24', fontWeight: 800, marginLeft: 4 }}>
                   • ⚡ {sc.toFixed(2)}×
                 </span>
               )
