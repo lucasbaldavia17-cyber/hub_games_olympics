@@ -1,5 +1,5 @@
 /**
- * 10 Fases desenhadas à mão para Jogada de Mestre (estilo Score! Hero)
+ * 15 Fases desenhadas à mão para Jogada de Mestre (estilo Score! Hero)
  * e utilitário para suavizar o traço desenhado pelo dedo/mouse.
  */
 
@@ -209,6 +209,93 @@ export const SCORE_HERO_LEVELS: ScoreHeroLevel[] = [
     ],
     keeper: { x: 270, speed: 188 },
   },
+  {
+    id: 11,
+    title: 'Escanteio Olímpico',
+    subtitle: 'Cobre com curva fechada ou toque curto na área!',
+    parTouches: 2,
+    ballStart: { x: 492, y: 122 },
+    teammates: [
+      { id: 't1', number: 9, role: 'ATA', x: 325, y: 270, runToX: 225, runToY: 165 },
+    ],
+    defenders: [
+      { id: 'd1', number: 4, x: 375, y: 175, patrolX: 350, patrolY: 145 },
+      { id: 'd2', number: 3, x: 265, y: 235, patrolX: 290, patrolY: 205 },
+    ],
+    keeper: { x: 315, speed: 155 },
+  },
+  {
+    id: 12,
+    title: 'Cobertura de Gênio',
+    subtitle: 'Passe longo por cima da linha para o #9 sair na cara!',
+    parTouches: 2,
+    ballStart: { x: 125, y: 690 },
+    teammates: [
+      { id: 't1', number: 9, role: 'ATA', x: 310, y: 350, runToX: 285, runToY: 205 },
+    ],
+    defenders: [
+      { id: 'd1', number: 6, x: 185, y: 480, patrolX: 195, patrolY: 455 },
+      { id: 'd2', number: 5, x: 255, y: 455, patrolX: 270, patrolY: 440 },
+      { id: 'd3', number: 4, x: 345, y: 470, patrolX: 330, patrolY: 445 },
+    ],
+    keeper: { x: 270, speed: 168 },
+  },
+  {
+    id: 13,
+    title: 'Contra-Ataque Relâmpago',
+    subtitle: 'Três toques verticais para rasgar a defesa!',
+    parTouches: 3,
+    ballStart: { x: 95, y: 720 },
+    teammates: [
+      { id: 't1', number: 8, role: 'MEI', x: 225, y: 545, runToX: 265, runToY: 445 },
+      { id: 't2', number: 7, role: 'PTD', x: 430, y: 390, runToX: 435, runToY: 245 },
+      { id: 't3', number: 9, role: 'ATA', x: 245, y: 285, runToX: 235, runToY: 175 },
+    ],
+    defenders: [
+      { id: 'd1', number: 6, x: 145, y: 560, patrolX: 165, patrolY: 500 },
+      { id: 'd2', number: 5, x: 295, y: 365, patrolX: 320, patrolY: 325 },
+      { id: 'd3', number: 4, x: 305, y: 215, patrolX: 275, patrolY: 195 },
+    ],
+    keeper: { x: 275, speed: 175 },
+  },
+  {
+    id: 14,
+    title: 'Quadrado Mágico',
+    subtitle: 'Costure o losango defensivo com passes precisos!',
+    parTouches: 3,
+    ballStart: { x: 270, y: 725 },
+    teammates: [
+      { id: 't1', number: 8, role: 'MEI', x: 115, y: 505, runToX: 135, runToY: 385 },
+      { id: 't2', number: 10, role: 'MEI', x: 425, y: 425, runToX: 405, runToY: 300 },
+      { id: 't3', number: 9, role: 'ATA', x: 270, y: 295, runToX: 270, runToY: 185 },
+    ],
+    defenders: [
+      { id: 'd1', number: 6, x: 270, y: 545, patrolX: 270, patrolY: 495 },
+      { id: 'd2', number: 5, x: 185, y: 425, patrolX: 205, patrolY: 390 },
+      { id: 'd3', number: 2, x: 355, y: 425, patrolX: 335, patrolY: 390 },
+      { id: 'd4', number: 4, x: 270, y: 310, patrolX: 270, patrolY: 265 },
+    ],
+    keeper: { x: 270, speed: 184 },
+  },
+  {
+    id: 15,
+    title: "Bola de Ouro • 90+4'",
+    subtitle: 'Último lance do título! Escreva sua lenda.',
+    parTouches: 3,
+    ballStart: { x: 430, y: 710 },
+    teammates: [
+      { id: 't1', number: 8, role: 'MEI', x: 270, y: 550, runToX: 255, runToY: 425 },
+      { id: 't2', number: 11, role: 'PTE', x: 100, y: 395, runToX: 115, runToY: 250 },
+      { id: 't3', number: 9, role: 'ATA', x: 330, y: 300, runToX: 295, runToY: 185 },
+    ],
+    defenders: [
+      { id: 'd1', number: 6, x: 345, y: 565, patrolX: 325, patrolY: 490 },
+      { id: 'd2', number: 5, x: 195, y: 455, patrolX: 175, patrolY: 385 },
+      { id: 'd3', number: 4, x: 225, y: 260, patrolX: 215, patrolY: 215 },
+      { id: 'd4', number: 3, x: 350, y: 225, patrolX: 335, patrolY: 195 },
+    ],
+    keeper: { x: 270, speed: 196 },
+  },
 ]
 
 /**
@@ -365,5 +452,133 @@ export function evaluateGoalBeauty(
     maxCurve,
     isCorner,
     isLongShot,
+  }
+}
+
+export interface DrawnPathAnalysis {
+  kind: 'shot' | 'pass' | 'free'
+  targetTeamId: string | null
+  targetNumber: number | null
+  isTopCorner: boolean
+  curviness: number
+  isCurved: boolean
+  isLob: boolean
+  blockedByDefenderId: string | null
+  badgeText: string
+  badgeColor: string
+}
+
+export function analyzeDrawnPath(
+  path: Vec2[],
+  teammates: Array<{ id: string; number: number; x: number; y: number; runToX: number; runToY: number; used: boolean }>,
+  defenders: Array<{ id: string; x: number; y: number }>
+): DrawnPathAnalysis {
+  if (path.length < 2) {
+    return {
+      kind: 'free',
+      targetTeamId: null,
+      targetNumber: null,
+      isTopCorner: false,
+      curviness: 0,
+      isCurved: false,
+      isLob: false,
+      blockedByDefenderId: null,
+      badgeText: 'TRAÇAR',
+      badgeColor: '#38bdf8',
+    }
+  }
+
+  const curviness = measurePathCurviness(path)
+  const isCurved = curviness >= 0.13
+
+  let totalLen = 0
+  for (let i = 1; i < path.length; i++) {
+    totalLen += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y)
+  }
+
+  const end = path[path.length - 1]
+  let kind: 'shot' | 'pass' | 'free' = 'free'
+  let targetTeamId: string | null = null
+  let targetNumber: number | null = null
+
+  if (end.y <= SH_GOAL_Y + 26 && end.x >= SH_GOAL_LEFT - 10 && end.x <= SH_GOAL_RIGHT + 10) {
+    kind = 'shot'
+  } else {
+    let bestDist = Infinity
+    for (const tm of teammates) {
+      if (tm.used) continue
+      const dCur = Math.hypot(end.x - tm.x, end.y - tm.y)
+      const dRun = Math.hypot(end.x - tm.runToX, end.y - tm.runToY)
+      if (dCur < 56 || dRun < 62) {
+        const d = Math.min(dCur, dRun)
+        if (d < bestDist) {
+          bestDist = d
+          kind = 'pass'
+          targetTeamId = tm.id
+          targetNumber = tm.number
+        }
+      }
+    }
+  }
+
+  const centerGoalX = SH_GOAL_LEFT + SH_GOAL_W * 0.5
+  const isTopCorner =
+    kind === 'shot' && Math.abs(end.x - centerGoalX) / (SH_GOAL_W * 0.5) >= 0.68
+  const isLob = kind === 'pass' && totalLen >= 215
+
+  let blockedByDefenderId: string | null = null
+  const denom = path.length - 1
+  for (let i = 1; i < path.length; i++) {
+    const t = i / denom
+    if (isLob && t >= 0.28 && t <= 0.72) continue
+    const pt = path[i]
+    for (const df of defenders) {
+      if (Math.hypot(pt.x - df.x, pt.y - df.y) < 22) {
+        blockedByDefenderId = df.id
+        break
+      }
+    }
+    if (blockedByDefenderId) break
+  }
+
+  let badgeText = 'TRAÇAR'
+  let badgeColor = '#38bdf8'
+  if (blockedByDefenderId) {
+    badgeText = '⚠️ BLOQUEADO'
+    badgeColor = '#f87171'
+  } else if (kind === 'shot' && isTopCorner && isCurved) {
+    badgeText = '🎯 CURVA NA GAVETA!'
+    badgeColor = '#fde047'
+  } else if (kind === 'shot' && isTopCorner) {
+    badgeText = '🎯 GAVETA!'
+    badgeColor = '#fde047'
+  } else if (kind === 'shot' && isCurved) {
+    badgeText = '🌀 CHUTE COM CURVA'
+    badgeColor = '#facc15'
+  } else if (kind === 'shot') {
+    badgeText = '⚡ FINALIZAR'
+    badgeColor = '#fde047'
+  } else if (kind === 'pass' && isLob) {
+    badgeText = '🕊️ COBERTURA #' + targetNumber
+    badgeColor = '#38bdf8'
+  } else if (kind === 'pass') {
+    badgeText = '✅ PASSE #' + targetNumber
+    badgeColor = '#4ade80'
+  } else if (isCurved) {
+    badgeText = '🌀 CURVA'
+    badgeColor = '#38bdf8'
+  }
+
+  return {
+    kind,
+    targetTeamId,
+    targetNumber,
+    isTopCorner,
+    curviness,
+    isCurved,
+    isLob,
+    blockedByDefenderId,
+    badgeText,
+    badgeColor,
   }
 }

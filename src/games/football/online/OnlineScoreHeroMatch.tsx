@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, RotateCcw, SkipForward, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { soundEngine } from '../game/audio'
-import { drawOlympicSoccerBall } from '../game/ballRenderer'
-import { drawAthleticGoalkeeper, drawAthleticPlayer } from '../game/playerRenderer'
 import {
+  analyzeDrawnPath,
   evaluateGoalBeauty,
   FIELD_H,
   FIELD_W,
@@ -11,14 +10,19 @@ import {
   SCORE_HERO_LEVELS,
   SH_GOAL_LEFT,
   SH_GOAL_RIGHT,
-  SH_GOAL_W,
   SH_GOAL_Y,
   type Vec2,
 } from '../game/scoreHeroLevels'
+import {
+  drawScoreHeroBall,
+  drawScoreHeroEntities,
+  drawScoreHeroStadium,
+  drawTacticalOverlays,
+} from '../game/scoreHeroRenderer'
+import { ScoreHeroVfxSystem } from '../game/scoreHeroVfx'
 import { getCountryByCode } from '../../../shared/countries'
 import {
   drawParticles2D,
-  spawnBurst,
   spawnConfetti2D,
   updateParticles,
   type StageParticle,
@@ -59,6 +63,7 @@ interface LiveTeammate {
   runToX: number
   runToY: number
   used: boolean
+  moveAmt: number
 }
 
 interface LiveDefender {
@@ -68,6 +73,7 @@ interface LiveDefender {
   y: number
   patrolX: number
   patrolY: number
+  moveAmt: number
 }
 
 interface FieldTransform {
@@ -123,21 +129,38 @@ export function OnlineScoreHeroMatch({
     ballY: level.ballStart.y,
     ballZ: 0,
     ballRot: 0,
+    ballTrail: [] as Array<{ x: number; y: number; z: number }>,
     carrierId: 'start',
     teammates: [] as LiveTeammate[],
     defenders: [] as LiveDefender[],
     keeperX: level.keeper.x,
     keeperDiveDir: 0,
+    keeperGloveFlash: 0,
+    kickAnimTimer: 0,
     drawing: false,
     rawDraw: [] as Vec2[],
     previewPath: [] as Vec2[],
     previewKind: 'free' as 'pass' | 'shot' | 'free',
+    lockedTeammateId: null as string | null,
+    blockedByDefenderId: null as string | null,
+    previewIsTopCorner: false,
+    previewIsCurved: false,
+    previewBadgeText: '',
+    previewBadgeColor: '#38bdf8',
     flightPath: [] as Vec2[],
     flightProgress: 0,
     flightDuration: 0.65,
     flightIsShot: false,
+    flightIsLob: false,
+    flightIsCurved: false,
     playedTrails: [] as Vec2[][],
+    netShake: 0,
+    netImpactX: 270,
+    goalFlash: 0,
+    goalFlashColor: '#4ade80',
+    crowdExcitement: 0.22,
     shake: 0,
+    vfx: new ScoreHeroVfxSystem(),
     particles: [] as StageParticle[],
     tf: { ox: 0, oy: 0, scale: 1 } as FieldTransform,
   })
@@ -148,17 +171,31 @@ export function OnlineScoreHeroMatch({
     st.ballX = lvl.ballStart.x
     st.ballY = lvl.ballStart.y
     st.ballZ = 0
+    st.ballTrail = []
     st.carrierId = 'start'
     st.touches = 0
-    st.teammates = lvl.teammates.map((t) => ({ ...t, used: false }))
-    st.defenders = lvl.defenders.map((d) => ({ ...d }))
+    st.teammates = lvl.teammates.map((t) => ({ ...t, used: false, moveAmt: 0 }))
+    st.defenders = lvl.defenders.map((d) => ({ ...d, moveAmt: 0 }))
     st.keeperX = lvl.keeper.x
     st.keeperDiveDir = 0
+    st.keeperGloveFlash = 0
+    st.kickAnimTimer = 0
     st.drawing = false
     st.rawDraw = []
     st.previewPath = []
+    st.lockedTeammateId = null
+    st.blockedByDefenderId = null
+    st.previewIsTopCorner = false
+    st.previewIsCurved = false
+    st.previewBadgeText = ''
     st.flightPath = []
+    st.flightIsLob = false
+    st.flightIsCurved = false
     st.playedTrails = []
+    st.netShake = 0
+    st.goalFlash = 0
+    st.crowdExcitement = 0.22
+    st.vfx.clear()
     if (incAttempt) st.attempts += 1
     else st.attempts = 1
     st.localPhase = 'aiming'
@@ -210,21 +247,6 @@ export function OnlineScoreHeroMatch({
     y: (sy - tf.oy) / tf.scale,
   })
 
-  const classifyPath = (path: Vec2[], teammates: LiveTeammate[]) => {
-    if (path.length < 2) return 'free' as const
-    const end = path[path.length - 1]
-    if (end.y <= SH_GOAL_Y + 26 && end.x >= SH_GOAL_LEFT - 10 && end.x <= SH_GOAL_RIGHT + 10) {
-      return 'shot' as const
-    }
-    for (const tm of teammates) {
-      if (tm.used) continue
-      if (Math.hypot(end.x - tm.x, end.y - tm.y) < 56 || Math.hypot(end.x - tm.runToX, end.y - tm.runToY) < 62) {
-        return 'pass' as const
-      }
-    }
-    return 'free' as const
-  }
-
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const st = stRef.current
     if (st.localPhase !== 'aiming' || matchRef.current?.phase !== 'playing_stage') return
@@ -236,6 +258,12 @@ export function OnlineScoreHeroMatch({
     st.rawDraw = [{ x: st.ballX, y: st.ballY }, p]
     st.previewPath = sampleDrawnCurve(st.rawDraw, 28)
     st.previewKind = 'free'
+    st.lockedTeammateId = null
+    st.blockedByDefenderId = null
+    st.previewIsTopCorner = false
+    st.previewIsCurved = false
+    st.previewBadgeText = 'TRAÇAR'
+    st.previewBadgeColor = '#38bdf8'
     try {
       e.currentTarget.setPointerCapture(e.pointerId)
     } catch {
@@ -253,8 +281,15 @@ export function OnlineScoreHeroMatch({
       y: Math.max(18, Math.min(FIELD_H - 18, p.y)),
     })
     const smooth = sampleDrawnCurve(st.rawDraw, 32)
+    const info = analyzeDrawnPath(smooth, st.teammates, st.defenders)
     st.previewPath = smooth
-    st.previewKind = classifyPath(smooth, st.teammates)
+    st.previewKind = info.kind
+    st.lockedTeammateId = info.targetTeamId
+    st.blockedByDefenderId = info.blockedByDefenderId
+    st.previewIsTopCorner = info.isTopCorner
+    st.previewIsCurved = info.isCurved
+    st.previewBadgeText = info.badgeText
+    st.previewBadgeColor = info.badgeColor
   }
 
   const handlePointerUp = () => {
@@ -265,28 +300,46 @@ export function OnlineScoreHeroMatch({
     st.rawDraw = []
     if (path.length < 2) {
       st.previewPath = []
+      st.lockedTeammateId = null
+      st.blockedByDefenderId = null
       return
     }
     const dist = Math.hypot(path[path.length - 1].x - path[0].x, path[path.length - 1].y - path[0].y)
     if (dist < 36) {
       st.previewPath = []
+      st.lockedTeammateId = null
+      st.blockedByDefenderId = null
       return
     }
-    const kind = classifyPath(path, st.teammates)
+    const info = analyzeDrawnPath(path, st.teammates, st.defenders)
     let len = 0
     for (let i = 1; i < path.length; i++) {
       len += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y)
     }
     st.flightPath = path
     st.flightProgress = 0
-    st.flightDuration = Math.max(0.38, Math.min(1.05, len / (kind === 'shot' ? 560 : 450)))
-    st.flightIsShot = kind === 'shot'
+    st.flightDuration = Math.max(0.38, Math.min(1.08, len / (info.kind === 'shot' ? 560 : info.isLob ? 420 : 455)))
+    st.flightIsShot = info.kind === 'shot'
+    st.flightIsLob = info.isLob
+    st.flightIsCurved = info.isCurved
+    st.ballTrail = []
     st.previewPath = []
+    st.lockedTeammateId = null
+    st.blockedByDefenderId = null
+    st.previewBadgeText = ''
+    st.kickAnimTimer = 0.28
+    st.crowdExcitement = Math.min(1, st.crowdExcitement + (info.kind === 'shot' ? 0.42 : 0.16))
+    st.vfx.emitKickBurst(st.ballX, st.ballY, info.kind === 'shot', info.isCurved)
+    if (info.isLob) {
+      st.vfx.spawnCallout(st.ballX, st.ballY - 26, '🕊️ COBERTURA!', '#38bdf8', 0.92)
+    } else if (info.kind === 'shot' && info.isCurved) {
+      st.vfx.spawnCallout(st.ballX, st.ballY - 26, '🌀 CURVA!', '#fde047', 0.96)
+    }
     st.touches += 1
     setTouches(st.touches)
     st.localPhase = 'playing'
     setLocalPhase('playing')
-    soundEngine.playKick(kind === 'shot' ? 'placed' : 'trivela', kind === 'shot')
+    soundEngine.playKick(info.kind === 'shot' ? 'placed' : 'trivela', info.kind === 'shot')
     const m = matchRef.current
     if (m) onProgressRef.current({ stageIndex: m.stageIndex, attempts: st.attempts, touches: st.touches })
   }
@@ -322,6 +375,12 @@ export function OnlineScoreHeroMatch({
       const lvl = levelRef.current
       st.time += dt
       st.shake = Math.max(0, st.shake - dt * 24)
+      st.netShake = Math.max(0, st.netShake - dt * 1.35)
+      st.goalFlash = Math.max(0, st.goalFlash - dt * 1.15)
+      st.keeperGloveFlash = Math.max(0, st.keeperGloveFlash - dt * 2.5)
+      st.kickAnimTimer = Math.max(0, st.kickAnimTimer - dt)
+      st.crowdExcitement = Math.max(st.localPhase === 'done' ? 0.85 : 0.2, st.crowdExcitement - dt * 0.22)
+      st.vfx.update(dt)
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const w = canvas.clientWidth || window.innerWidth
@@ -348,28 +407,40 @@ export function OnlineScoreHeroMatch({
         const b = st.flightPath[idx + 1]
         st.ballX = a.x + (b.x - a.x) * frac
         st.ballY = a.y + (b.y - a.y) * frac
-        st.ballZ = Math.sin(p * Math.PI) * (st.flightIsShot ? 0.52 : 0.85)
-        st.ballRot += dt * 16
+        st.ballZ = Math.sin(p * Math.PI) * (st.flightIsShot ? 0.52 : st.flightIsLob ? 1.05 : 0.78)
+        st.ballRot += dt * 18
+
+        st.ballTrail.push({ x: st.ballX, y: st.ballY, z: st.ballZ })
+        if (st.ballTrail.length > 18) st.ballTrail.shift()
 
         for (const tm of st.teammates) {
           if (tm.used) continue
+          const prevX = tm.x
+          const prevY = tm.y
           tm.x += (tm.runToX - tm.x) * Math.min(1, dt * 2.2)
           tm.y += (tm.runToY - tm.y) * Math.min(1, dt * 2.2)
+          tm.moveAmt = Math.min(1, Math.hypot(tm.x - prevX, tm.y - prevY) / 2.2)
         }
         for (const df of st.defenders) {
+          const prevX = df.x
+          const prevY = df.y
           df.x += (df.patrolX - df.x) * Math.min(1, dt * 1.9)
           df.y += (df.patrolY - df.y) * Math.min(1, dt * 1.9)
+          df.moveAmt = Math.min(1, Math.hypot(df.x - prevX, df.y - prevY) / 2.2)
         }
         const maxMove = lvl.keeper.speed * dt
         const diffK = Math.max(SH_GOAL_LEFT + 18, Math.min(SH_GOAL_RIGHT - 18, st.ballX)) - st.keeperX
         st.keeperX += Math.max(-maxMove, Math.min(maxMove, diffK))
-        if (st.flightIsShot && p > 0.6) st.keeperDiveDir = diffK < -10 ? -1 : diffK > 10 ? 1 : 0
+        if (st.flightIsShot && p > 0.58) st.keeperDiveDir = diffK < -10 ? -1 : diffK > 10 ? 1 : 0
 
         let failed: string | null = null
-        if (st.ballZ < 0.72) {
+        const interceptHeightCap = st.flightIsLob ? 0.68 : 0.72
+        if (st.ballZ < interceptHeightCap) {
           for (const df of st.defenders) {
-            if (Math.hypot(st.ballX - df.x, st.ballY - df.y) < 23) {
+            if (Math.hypot(st.ballX - df.x, st.ballY - df.y) < 22) {
               failed = `INTERCEPTADO PELO #${df.number}!`
+              st.vfx.emitInterceptBlock(st.ballX, st.ballY)
+              st.vfx.spawnCallout(st.ballX, st.ballY - 22, '⛔ BLOQUEADO!', '#f87171')
               break
             }
           }
@@ -379,6 +450,9 @@ export function OnlineScoreHeroMatch({
           const reach = st.keeperDiveDir !== 0 ? 32 : 24
           if (Math.abs(st.ballX - st.keeperX) < reach) {
             failed = 'GOLEIRO DEFENDEU!'
+            st.keeperGloveFlash = 1
+            st.vfx.emitKeeperSave(st.ballX, st.ballY)
+            st.vfx.spawnCallout(st.ballX, st.ballY + 28, '🧤 DEFESA!', '#38bdf8')
             soundEngine.playSave(1.0)
           } else {
             // GOLAÇO NA FASE!
@@ -393,11 +467,24 @@ export function OnlineScoreHeroMatch({
               st.attempts,
               lvl.teammates.length
             )
+            st.netShake = 1
+            st.netImpactX = st.ballX
+            st.goalFlash = 1
+            st.goalFlashColor = corner ? '#fde047' : '#4ade80'
+            st.crowdExcitement = 1
+            st.vfx.emitGoalExplosion(st.ballX, st.ballY, myCountry.primary, corner)
+            st.vfx.spawnCallout(
+              st.ballX,
+              st.ballY + 34,
+              corner ? '🎯 NA GAVETA!' : '⚽ GOLAÇO!',
+              corner ? '#fde047' : '#4ade80',
+              1.18
+            )
             setMyGoalInfo({ tag: beauty.beautyTag, beautyScore: beauty.beautyScore })
             soundEngine.playNetSwish()
             soundEngine.playGoalCheer(stars === 3 || beauty.beautyScore >= 90)
             spawnConfetti2D(st.particles, tf.ox + st.ballX * tf.scale, tf.oy + st.ballY * tf.scale, 44)
-            st.shake = 9
+            st.shake = 10
             st.localPhase = 'done'
             setLocalPhase('done')
 
@@ -419,7 +506,6 @@ export function OnlineScoreHeroMatch({
 
         if (failed) {
           st.shake = 7
-          spawnBurst(st.particles, tf.ox + st.ballX * tf.scale, tf.oy + st.ballY * tf.scale, 16, '#f87171', { speed: 150 })
           soundEngine.playMissGroan()
           setFailMsg(failed)
           st.localPhase = 'failed'
@@ -437,17 +523,23 @@ export function OnlineScoreHeroMatch({
           if (receiver) {
             for (const tm of st.teammates) {
               if (tm.id === st.carrierId) tm.used = true
+              tm.moveAmt = 0
             }
+            for (const df of st.defenders) df.moveAmt = 0
             st.carrierId = receiver.id
             st.ballX = receiver.x
             st.ballY = receiver.y
             st.ballZ = 0
+            st.ballTrail = []
+            st.vfx.emitPassReceive(receiver.x, receiver.y)
+            st.vfx.spawnCallout(receiver.x, receiver.y - 32, `✅ #${receiver.number}!`, '#4ade80', 0.9)
             st.localPhase = 'aiming'
             soundEngine.playTacticalChime()
             setLocalPhase('aiming')
           } else {
             soundEngine.playMissGroan()
             setFailMsg(st.flightIsShot ? 'PRA FORA!' : 'PASSE ERRADO!')
+            st.vfx.spawnCallout(st.ballX, st.ballY - 24, st.flightIsShot ? 'PRA FORA!' : 'ERROU!', '#f87171')
             st.localPhase = 'failed'
             setLocalPhase('failed')
           }
@@ -467,153 +559,83 @@ export function OnlineScoreHeroMatch({
       ctx.translate(tf.ox + sx, tf.oy + sy)
       ctx.scale(tf.scale, tf.scale)
 
+      drawScoreHeroStadium(ctx, {
+        time: st.time,
+        isAiming: st.localPhase === 'aiming',
+        isShotAim: st.localPhase === 'aiming' && st.previewKind === 'shot',
+        netShake: st.netShake,
+        netImpactX: st.netImpactX,
+        goalFlash: st.goalFlash,
+        goalFlashColor: st.goalFlashColor,
+        crowdExcitement: st.crowdExcitement,
+      })
+
       ctx.save()
       ctx.beginPath()
       ctx.roundRect(0, 0, FIELD_W, FIELD_H, 16)
       ctx.clip()
 
-      ctx.fillStyle = '#15803d'
-      ctx.fillRect(0, 0, FIELD_W, FIELD_H)
-      for (let i = 0; i < 10; i++) {
-        if (i % 2 === 1) {
-          ctx.fillStyle = 'rgba(255,255,255,0.06)'
-          ctx.fillRect(0, i * (FIELD_H / 10), FIELD_W, FIELD_H / 10)
-        }
-      }
-
-      ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)'
-      ctx.lineWidth = 3
-      ctx.beginPath()
-      ctx.moveTo(0, SH_GOAL_Y)
-      ctx.lineTo(FIELD_W, SH_GOAL_Y)
-      ctx.stroke()
-      ctx.strokeRect(56, SH_GOAL_Y, FIELD_W - 112, 240)
-      ctx.strokeRect(156, SH_GOAL_Y, FIELD_W - 312, 84)
-
-      ctx.fillStyle = 'rgba(15,23,42,0.38)'
-      ctx.fillRect(SH_GOAL_LEFT, SH_GOAL_Y - 40, SH_GOAL_W, 40)
-      ctx.strokeStyle = '#f8fafc'
-      ctx.lineWidth = 6
-      ctx.strokeRect(SH_GOAL_LEFT, SH_GOAL_Y - 40, SH_GOAL_W, 40)
-
-      // Setas de corrida dos companheiros
-      if (st.localPhase === 'aiming') {
-        for (const tm of st.teammates) {
-          if (tm.used || tm.id === st.carrierId) continue
-          const dist = Math.hypot(tm.runToX - tm.x, tm.runToY - tm.y)
-          if (dist < 14) continue
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)'
-          ctx.lineWidth = 3
-          ctx.setLineDash([8, 6])
-          ctx.beginPath()
-          ctx.moveTo(tm.x, tm.y)
-          ctx.lineTo(tm.runToX, tm.runToY)
-          ctx.stroke()
-          ctx.setLineDash([])
-        }
-      }
-
-      // Trilhas já feitas
-      for (const tr of st.playedTrails) {
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)'
-        ctx.lineWidth = 4
-        ctx.setLineDash([7, 6])
-        ctx.beginPath()
-        ctx.moveTo(tr[0].x, tr[0].y)
-        for (let i = 1; i < tr.length; i++) ctx.lineTo(tr[i].x, tr[i].y)
-        ctx.stroke()
-        ctx.setLineDash([])
-      }
-
-      // Prévia do traço
-      if (st.previewPath.length >= 2) {
-        const col = st.previewKind === 'shot' ? '#fde047' : st.previewKind === 'pass' ? '#4ade80' : '#38bdf8'
-        ctx.strokeStyle = col
-        ctx.lineWidth = 4.5
-        ctx.setLineDash([10, 7])
-        ctx.beginPath()
-        ctx.moveTo(st.previewPath[0].x, st.previewPath[0].y)
-        for (let i = 1; i < st.previewPath.length; i++) ctx.lineTo(st.previewPath[i].x, st.previewPath[i].y)
-        ctx.stroke()
-        ctx.setLineDash([])
-      }
-
-      drawAthleticGoalkeeper(ctx, {
-        x: st.keeperX,
-        y: SH_GOAL_Y + 12,
-        h: 68,
-        w: 19,
-        diveAngle: st.keeperDiveDir * 0.95,
-        diveDir: st.keeperDiveDir,
-        diving: st.keeperDiveDir !== 0,
+      drawTacticalOverlays(ctx, {
         time: st.time,
-        gloveFlash: 0,
+        isAiming: st.localPhase === 'aiming',
+        carrierId: st.carrierId,
+        ballX: st.ballX,
+        ballY: st.ballY,
+        drawing: st.drawing,
+        teammates: st.teammates,
+        defenders: st.defenders,
+        playedTrails: st.playedTrails,
+        previewPath: st.previewPath,
+        previewKind: st.previewKind,
+        lockedTeammateId: st.lockedTeammateId,
+        blockedByDefenderId: st.blockedByDefenderId,
+        isTopCorner: st.previewIsTopCorner,
+        isCurved: st.previewIsCurved,
+        badgeText: st.previewBadgeText,
+        badgeColor: st.previewBadgeColor,
       })
 
-      for (const df of st.defenders) {
-        drawAthleticPlayer(ctx, {
-          x: df.x,
-          y: df.y + 4,
-          height: 66,
-          width: 19,
-          view: 'front',
-          pose: 'marker',
-          jerseyPrimary: '#dc2626',
-          jerseySecondary: '#ffffff',
-          shortsColor: '#1e293b',
-          sockColor: '#f8fafc',
-          jerseyNumber: df.number,
-        })
-      }
+      const carrierTm = st.teammates.find((t) => t.id === st.carrierId)
+      const carrierPos =
+        st.localPhase === 'aiming'
+          ? carrierTm
+            ? { x: carrierTm.x, y: carrierTm.y }
+            : { x: lvl.ballStart.x, y: lvl.ballStart.y }
+          : null
 
-      for (const tm of st.teammates) {
-        drawAthleticPlayer(ctx, {
-          x: tm.x,
-          y: tm.y + 4,
-          height: 68,
-          width: 19,
-          view: 'back',
-          pose: 'teammate',
-          jerseyPrimary: myCountry.primary,
-          jerseySecondary: myCountry.secondary,
-          shortsColor: myCountry.secondary,
-          sockColor: myCountry.primary,
-          jerseyNumber: tm.number,
-        })
-      }
-
-      if (st.carrierId === 'start' || st.playedTrails.length > 0) {
-        drawAthleticPlayer(ctx, {
+      drawScoreHeroEntities(ctx, {
+        time: st.time,
+        keeperX: st.keeperX,
+        keeperDiveDir: st.keeperDiveDir,
+        keeperGloveFlash: st.keeperGloveFlash,
+        defenders: st.defenders,
+        teammates: st.teammates.map((tm) => ({
+          ...tm,
+          isLocked: st.lockedTeammateId === tm.id,
+        })),
+        startPlayer: {
           x: lvl.ballStart.x,
-          y: lvl.ballStart.y + 4,
-          height: 70,
-          width: 20,
-          view: 'back',
-          pose: 'striker',
-          jerseyPrimary: myCountry.primary,
-          jerseySecondary: myCountry.secondary,
-          shortsColor: myCountry.secondary,
-          sockColor: myCountry.primary,
-          jerseyNumber: 10,
-          hairStyle: 'ponytail',
-        })
-      }
+          y: lvl.ballStart.y,
+          visible: st.carrierId === 'start' || st.playedTrails.length > 0,
+          kickAmt: st.carrierId === 'start' ? Math.min(1, st.kickAnimTimer / 0.28) : 0,
+        },
+        carrierPos,
+        teamPrimary: myCountry.primary,
+        teamSecondary: myCountry.secondary,
+      })
 
-      if (st.localPhase === 'aiming' && !st.drawing) {
-        const pulse = 1 + Math.sin(st.time * 5.5) * 0.14
-        ctx.strokeStyle = '#fde047'
-        ctx.lineWidth = 3
-        ctx.beginPath()
-        ctx.arc(st.ballX, st.ballY, 24 * pulse, 0, Math.PI * 2)
-        ctx.stroke()
-      }
+      drawScoreHeroBall(ctx, {
+        ballX: st.ballX,
+        ballY: st.ballY,
+        ballZ: st.ballZ,
+        ballRot: st.ballRot,
+        trail: st.ballTrail,
+        isShot: st.flightIsShot,
+        isCurved: st.flightIsCurved,
+        isPlaying: st.localPhase === 'playing',
+      })
 
-      const liftY = st.ballZ * 26
-      ctx.fillStyle = 'rgba(0,0,0,0.36)'
-      ctx.beginPath()
-      ctx.ellipse(st.ballX, st.ballY + 4, 12 + st.ballZ * 4, 5, 0, 0, Math.PI * 2)
-      ctx.fill()
-      drawOlympicSoccerBall(ctx, st.ballX, st.ballY - liftY, 12 + st.ballZ * 4, st.ballRot)
+      st.vfx.draw(ctx)
 
       ctx.restore()
       ctx.strokeStyle = 'rgba(255,255,255,0.22)'

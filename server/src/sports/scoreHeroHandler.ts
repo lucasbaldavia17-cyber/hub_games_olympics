@@ -18,14 +18,14 @@ function clamp(v: number, min: number, max: number): number {
 function pickStageSequence(count: number): number[] {
   if (count === 3) {
     const pools = [
-      [1, 2, 3],
-      [4, 5, 6, 7],
-      [8, 9, 10],
+      [1, 2, 3, 4],
+      [5, 6, 7, 8, 9, 10],
+      [11, 12, 13, 14, 15],
     ]
     return pools.map((p) => p[Math.floor(Math.random() * p.length)])
   }
   if (count === 7) {
-    const all = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    const all = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     const picks: number[] = []
     while (picks.length < 7 && all.length > 0) {
       const idx = Math.floor(Math.random() * all.length)
@@ -35,11 +35,11 @@ function pickStageSequence(count: number): number[] {
   }
   // Padrão: 5 fases com dificuldade crescente
   const bands = [
-    [1, 2],
-    [3, 4],
-    [5, 6],
-    [7, 8],
-    [9, 10],
+    [1, 2, 3],
+    [4, 5, 6],
+    [7, 8, 9],
+    [10, 11, 12],
+    [13, 14, 15],
   ]
   return bands.map((b) => b[Math.floor(Math.random() * b.length)])
 }
