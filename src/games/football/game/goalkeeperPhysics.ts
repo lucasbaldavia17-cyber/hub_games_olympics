@@ -74,7 +74,7 @@ function buildCandidateShot(
   const flightTime = Math.max(0.68, dist / (baseSpeed * 0.94))
   const dragComp = 1 + Math.min(0.24, AIR_DRAG * baseSpeed * flightTime * 0.42)
 
-  const avgLatAccel = spinY * baseSpeed * 0.044 * 0.85 + wind.ax * profile.windSensitivity * 0.55
+  const avgLatAccel = spinY * baseSpeed * 0.044 * 0.72 + wind.ax * profile.windSensitivity * 0.55
   const vx =
     ((dx - 0.5 * avgLatAccel * flightTime * flightTime) / flightTime) *
     (1 + Math.min(0.18, AIR_DRAG * baseSpeed * flightTime * 0.35))
@@ -277,7 +277,7 @@ export function stepIncomingBall(dt: number, ball: IncomingBall, wind: Wind): vo
     let latAccel = 0
     let dipAccel = 0
     if (!ball.bounced && !ball.saved && !ball.blockedByWall) {
-      latAccel = ball.spinY * speed * 0.044 * getLateralCurveFactor(ball.startZ, ball.pos.z)
+      latAccel = ball.spinY * speed * 0.044 * getLateralCurveFactor(ball.startZ, ball.pos.z, ball.wallZ)
       if (ball.kickType === 'knuckleball') {
         if (ball.time > 0.25) {
           dipAccel = -profile.dipStrength * Math.min(1, (ball.time - 0.25) / 0.22)

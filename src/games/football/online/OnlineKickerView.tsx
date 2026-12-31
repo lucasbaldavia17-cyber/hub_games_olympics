@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, Crosshair, Gauge, Hand, Navigation, Sparkles, Zap } from 'lucide-react'
 import { soundEngine } from '../game/audio'
-import { BALL_RADIUS, GOAL_HEIGHT, KICK_ORDER, KICK_PROFILES } from '../game/constants'
+import { AIM_MAX, BALL_RADIUS, GOAL_HEIGHT, KICK_ORDER, KICK_PROFILES } from '../game/constants'
 import { computeLaunchParams, simulatePreviewCurve } from '../game/physics'
 import { createCamera, projectPoint } from '../game/projection'
 import { renderFrame } from '../game/renderer'
@@ -217,7 +217,7 @@ export function OnlineKickerView({
     shotFiredRef.current = shotFired
     const st = stateRef.current
     st.onlineWall = createOnlineWallState(round.wallDefenders)
-    st.onlineBall = createOnlineBallFromShot(round.ballStart, shotFired)
+    st.onlineBall = createOnlineBallFromShot(round.ballStart, shotFired, st.onlineWall)
     st.phase = 'flying'
     st.strikerFollowThrough = 0.05
     soundEngine.playKick(shotFired.kickType, false)
@@ -452,9 +452,9 @@ export function OnlineKickerView({
       // Barras oscilantes do modo Clássico
       if (isActiveRef.current && st.phase === 'aiming' && controlModeRef.current === 'classic') {
         if (st.classic.step === 0) {
-          st.classic.aimValue += st.classic.aimDir * dt * 1.32
-          if (st.classic.aimValue >= 1.18) { st.classic.aimValue = 1.18; st.classic.aimDir = -1 }
-          if (st.classic.aimValue <= -1.18) { st.classic.aimValue = -1.18; st.classic.aimDir = 1 }
+          st.classic.aimValue += st.classic.aimDir * dt * 1.90
+          if (st.classic.aimValue >= AIM_MAX) { st.classic.aimValue = AIM_MAX; st.classic.aimDir = -1 }
+          if (st.classic.aimValue <= -AIM_MAX) { st.classic.aimValue = -AIM_MAX; st.classic.aimDir = 1 }
         } else if (st.classic.step === 1) {
           st.classic.powerValue += st.classic.powerDir * dt * 1.05
           if (st.classic.powerValue >= 1) { st.classic.powerValue = 1; st.classic.powerDir = -1 }
@@ -670,7 +670,7 @@ export function OnlineKickerView({
     const raw = stateRef.current.dragRawPath
     const dx = cx - sx
     const dy = sy - cy
-    const aimNorm = Math.max(-1.18, Math.min(1.18, dx / Math.max(90, stateRef.current.width * 0.16)))
+    const aimNorm = Math.max(-AIM_MAX, Math.min(AIM_MAX, dx / Math.max(76, stateRef.current.width * 0.135)))
     const heightNorm = Math.max(0.06, Math.min(1.0, (dy - 12) / Math.max(115, stateRef.current.height * 0.24)))
     // Calcula curva pelo desvio perpendicular máximo do arraste
     const len = Math.hypot(cx - sx, cy - sy) || 1
@@ -720,13 +720,18 @@ export function OnlineKickerView({
     st.dragRawPath.push({ x: px, y: py })
     const params = computeSwipeParams(st.swipe.startX, st.swipe.startY, px, py)
     const cam = createCamera(round.ballStart, st.width, st.height, { situation: round.situation })
+    const wallZ =
+      st.onlineWall.length > 0
+        ? st.onlineWall.reduce((sum, d) => sum + d.z, 0) / st.onlineWall.length
+        : undefined
     const preview3d = simulatePreviewCurve(
       kickTypeRef.current,
       params.aimNorm,
       params.heightNorm,
       params.curveNorm,
       round.situation,
-      round.ballStart
+      round.ballStart,
+      wallZ
     )
     const pts = preview3d
       .map((p) => projectPoint(p, cam, st.width, st.height))

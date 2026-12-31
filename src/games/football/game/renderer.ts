@@ -1,4 +1,5 @@
 import {
+  AIM_MAX,
   BALL_RADIUS,
   BOX_DEPTH,
   BOX_WIDTH,
@@ -1318,8 +1319,10 @@ function drawGoalAimMarker(ctx: CanvasRenderingContext2D, state: RenderContextSt
     ctx.setLineDash([])
   }
 
-  // Mira no plano do gol / área
-  ctx.strokeStyle = classic.lockedAim ? '#fde047' : profile.color
+  // Mira no plano do gol / área (âmbar quando fora da trave/barreira — zona de curva!)
+  const outsideWallZone = !classic.lockedAim && situation !== 'cross' && Math.abs(classic.aimValue) > 0.98
+  const aimColor = classic.lockedAim ? '#fde047' : outsideWallZone ? '#f59e0b' : profile.color
+  ctx.strokeStyle = aimColor
   ctx.lineWidth = 3
   ctx.beginPath()
   ctx.arc(p.x, p.y, r, 0, Math.PI * 2)
@@ -1337,7 +1340,7 @@ function drawGoalAimMarker(ctx: CanvasRenderingContext2D, state: RenderContextSt
   ctx.stroke()
 
   // Seta superior
-  ctx.fillStyle = classic.lockedAim ? '#fde047' : profile.color
+  ctx.fillStyle = aimColor
   ctx.beginPath()
   ctx.moveTo(p.x, p.y - r - 8)
   ctx.lineTo(p.x - 6, p.y - r - 17)
@@ -1418,18 +1421,28 @@ function drawClassicOverlays(ctx: CanvasRenderingContext2D, state: RenderContext
   ctx.stroke()
 
   if (classic.step === 0) {
-    const norm = (classic.aimValue + 1.18) / 2.36
+    const norm = (classic.aimValue + AIM_MAX) / (AIM_MAX * 2)
     const markerX = barX + 6 + norm * (barW - 12)
     if (situation !== 'cross') {
-      const leftPostN = (-0.96 + 1.18) / 2.36
-      const rightPostN = (0.96 + 1.18) / 2.36
+      const leftPostN = (-0.94 + AIM_MAX) / (AIM_MAX * 2)
+      const rightPostN = (0.94 + AIM_MAX) / (AIM_MAX * 2)
+      // Asas externas: zona de curva por fora da barreira (estilo Roberto Carlos!)
+      ctx.fillStyle = 'rgba(245,158,11,0.22)'
+      ctx.fillRect(barX + 2, barY + 2, Math.max(0, leftPostN * barW - 2), barH - 4)
+      ctx.fillRect(barX + rightPostN * barW, barY + 2, Math.max(0, (1 - rightPostN) * barW - 2), barH - 4)
+      // Faixa central do gol
       ctx.fillStyle = 'rgba(56,189,248,0.28)'
       ctx.fillRect(barX + leftPostN * barW, barY + 2, (rightPostN - leftPostN) * barW, barH - 4)
+      // Marcadores finos brancos das duas traves
+      ctx.fillStyle = 'rgba(248,250,252,0.88)'
+      ctx.fillRect(barX + leftPostN * barW - 1, barY + 1, 2, barH - 2)
+      ctx.fillRect(barX + rightPostN * barW - 1, barY + 1, 2, barH - 2)
     } else {
       ctx.fillStyle = 'rgba(16,185,129,0.28)'
       ctx.fillRect(barX + 0.14 * barW, barY + 2, 0.72 * barW, barH - 4)
     }
-    drawBarCursor(ctx, markerX, barY + barH * 0.5, '#38bdf8')
+    const outsideWall = situation !== 'cross' && Math.abs(classic.aimValue) > 0.98
+    drawBarCursor(ctx, markerX, barY + barH * 0.5, outsideWall ? '#f59e0b' : '#38bdf8')
   } else if (classic.step === 1) {
     // Gradiente limpo de altura (SEM zona dourada artificial!)
     const hGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0)
@@ -1461,14 +1474,19 @@ function drawClassicOverlays(ctx: CanvasRenderingContext2D, state: RenderContext
     ctx.fillRect(fillX, barY + 3, Math.abs(markerX - center), barH - 6)
     drawBarCursor(ctx, markerX, barY + barH * 0.5, profile.color)
 
-    // Linha curva 3D sutil mostrando apenas a saída inicial e o efeito (sem entregar o destino!)
+    // Linha curva 3D sutil mostrando a saída reta passando pela barreira e o início da curva após ela
+    const wallZ =
+      state.wall.length > 0
+        ? state.wall.reduce((sum, d) => sum + d.z, 0) / state.wall.length
+        : undefined
     const preview3d = simulatePreviewCurve(
       kickType,
       classic.aimValue,
       classic.powerValue,
       classic.curveValue,
       situation,
-      ballStart
+      ballStart,
+      wallZ
     )
     const pts = preview3d
       .map((p) => projectPoint(p, camera, width, height))

@@ -110,7 +110,7 @@ export function OnlineGoalkeeperView({
     shotFiredRef.current = shotFired
     const st = stateRef.current
     st.onlineWall = createOnlineWallState(round.wallDefenders)
-    st.onlineBall = createOnlineBallFromShot(round.ballStart, shotFired)
+    st.onlineBall = createOnlineBallFromShot(round.ballStart, shotFired, st.onlineWall)
     st.resolvedSent = false
     soundEngine.playKick(shotFired.kickType, false)
   }, [shotFired, round.roundIndex, round.ballStart, round.wallDefenders])

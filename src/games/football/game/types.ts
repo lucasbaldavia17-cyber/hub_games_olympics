@@ -142,6 +142,7 @@ export interface BallState {
   pos: Vec3
   vel: Vec3
   startZ?: number // z inicial da cobrança para calcular o terço do trajeto
+  wallZ?: number // z da barreira para iniciar a curva apenas após ultrapassá-la
   spinX: number // topspin/backspin (rad/s visual/lift)
   spinY: number // sidespin (+ bends right, - bends left)
   rotAngle: number
@@ -292,7 +293,7 @@ export interface ProjectedPoint {
 
 export interface ClassicState {
   step: ClassicStep
-  aimValue: number // -1.18 .. +1.18
+  aimValue: number // -AIM_MAX .. +AIM_MAX
   aimDir: 1 | -1
   powerValue: number // 0 .. 1
   powerDir: 1 | -1

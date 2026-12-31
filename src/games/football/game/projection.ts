@@ -142,7 +142,7 @@ export function projectPoint(world: Vec3, camera: Camera, width: number, height:
   }
 }
 
-// Converte valores normalizados (aimNorm: -1.18..+1.18, heightNorm: 0..1) em coordenadas no plano do gol (z=0)
+// Converte valores normalizados (aimNorm: -AIM_MAX..+AIM_MAX, heightNorm: 0..1) em coordenadas no plano do gol (z=0)
 export function goalTargetFromNormalized(aimNorm: number, heightNorm: number): { x: number; y: number } {
   const x = aimNorm * (GOAL_HALF_W * 1.06)
   const clampedH = Math.max(0, Math.min(1, heightNorm))
@@ -171,7 +171,8 @@ export function aimTargetFromNormalized(
     const rx = -fz / fl
     const rz = fx / fl
 
-    const sweep = aimNorm * 4.8
+    const clampedAim = Math.max(-1.18, Math.min(1.18, aimNorm))
+    const sweep = clampedAim * 4.8
     const tx = baseX + rx * sweep
     const tz = Math.max(0.2, baseZ + rz * sweep)
     const ty = 0.28 + clampedH * 2.5

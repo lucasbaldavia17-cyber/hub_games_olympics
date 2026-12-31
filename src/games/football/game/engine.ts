@@ -1,5 +1,6 @@
 import { soundEngine } from './audio'
 import {
+  AIM_MAX,
   BALL_RADIUS,
   CUPS,
   DEFAULT_PRACTICE,
@@ -600,10 +601,15 @@ export class GameEngine {
   }
 
   private makeFreshBall(): BallState {
+    const wallZ =
+      this.wall.length > 0
+        ? this.wall.reduce((sum, d) => sum + d.z, 0) / this.wall.length
+        : undefined
     return {
       pos: { x: this.ballStart.x, y: BALL_RADIUS, z: this.ballStart.z },
       vel: { x: 0, y: 0, z: 0 },
       startZ: this.ballStart.z,
+      wallZ,
       spinX: 0,
       spinY: 0,
       rotAngle: 0,
@@ -758,12 +764,12 @@ export class GameEngine {
     if (this.phase === 'aiming' && this.controlMode === 'classic') {
       const difficultySpeed = 1 + Math.min(0.45, this.cupIndex * 0.14)
       if (this.classic.step === 0) {
-        this.classic.aimValue += this.classic.aimDir * rawDt * 1.35 * difficultySpeed
-        if (this.classic.aimValue >= 1.18) {
-          this.classic.aimValue = 1.18
+        this.classic.aimValue += this.classic.aimDir * rawDt * 1.95 * difficultySpeed
+        if (this.classic.aimValue >= AIM_MAX) {
+          this.classic.aimValue = AIM_MAX
           this.classic.aimDir = -1
-        } else if (this.classic.aimValue <= -1.18) {
-          this.classic.aimValue = -1.18
+        } else if (this.classic.aimValue <= -AIM_MAX) {
+          this.classic.aimValue = -AIM_MAX
           this.classic.aimDir = 1
         }
       } else if (this.classic.step === 1) {
@@ -1134,13 +1140,18 @@ export class GameEngine {
     })
 
     if (this.swipe.active && this.phase === 'aiming' && this.controlMode === 'swipe') {
+      const wallZ =
+        this.wall.length > 0
+          ? this.wall.reduce((sum, d) => sum + d.z, 0) / this.wall.length
+          : undefined
       const worldPts = simulatePreviewCurve(
         this.kickType,
         this.swipe.aimNorm,
         this.swipe.heightNorm,
         this.swipe.curveNorm,
         stage.situation,
-        this.ballStart
+        this.ballStart,
+        wallZ
       )
       this.swipe.points = worldPts
         .map((wp) => projectPoint(wp, camera, this.width, this.height))
@@ -1452,8 +1463,8 @@ export class GameEngine {
     const maxDrag = Math.min(this.height * 0.44, 290)
     const powerNorm = Math.max(0.05, Math.min(1, dy / maxDrag))
 
-    const aimSpan = Math.min(this.width * 0.34, 240)
-    const aimNorm = Math.max(-1.18, Math.min(1.18, dx / aimSpan))
+    const aimSpan = Math.min(this.width * 0.25, 175)
+    const aimNorm = Math.max(-AIM_MAX, Math.min(AIM_MAX, dx / aimSpan))
 
     let maxSignedOffset = 0
     const lineLen = Math.hypot(dx, endY - startY)

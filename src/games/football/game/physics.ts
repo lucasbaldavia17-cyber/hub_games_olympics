@@ -414,20 +414,25 @@ export function computeLaunchParams(
   }
 }
 
+export function estimateWallZ(startZ: number): number {
+  return Math.max(2.5, startZ - Math.min(WALL_DISTANCE, startZ * 0.52))
+}
+
 /**
- * Fator de efeito lateral (curva Magnus) com perfil de sino contínuo C¹ (sem "tranco"):
- * - 0% -> 8%: 0 (saída reta do pé)
- * - 8% -> 82%: sino assimétrico sin², engatando suavemente em ~20% até o 2º terço
- * - 82% -> 100%: 0 (segue o arco formado até o gol)
+ * Fator de efeito lateral (curva Magnus):
+ * - Antes da barreira (currentZ >= wallZ): 0 (a bola segue 100% reta por fora ou sobre a barreira)
+ * - Após passar da barreira (currentZ < wallZ): rampa C¹ suave nos primeiros 35% do trecho restante
+ *   com ganho forte (3.4x) para permitir curvas estilo Roberto Carlos de volta para dentro do gol.
  */
-export function getLateralCurveFactor(startZ: number, currentZ: number): number {
-  const totalZ = Math.max(4, startZ)
-  const progress = Math.max(0, Math.min(1, (totalZ - currentZ) / totalZ))
-  if (progress <= 0.08 || progress >= 0.82) return 0
-  // Sino C¹ contínuo (sin²): saída reta nos primeiros ~15%, curva começa gradualmente em ~20% sem tranco
-  const u = (progress - 0.08) / 0.74
-  const bell = Math.sin(Math.PI * u)
-  return bell * bell * (1.3 - 0.6 * u) * 2.08
+export function getLateralCurveFactor(startZ: number, currentZ: number, wallZ?: number): number {
+  const wz = wallZ !== undefined && wallZ > 0.5 ? wallZ : estimateWallZ(startZ)
+  if (currentZ >= wz) return 0
+  const postDist = Math.max(2.5, wz)
+  const u = Math.max(0, Math.min(1, (wz - currentZ) / postDist))
+  // Rampa C¹ gradual nos primeiros 35% do trecho pós-barreira: zero tranco e curva forte de volta pro gol
+  const r = Math.min(1, u / 0.35)
+  const smooth = r * r * (3 - 2 * r)
+  return smooth * 3.4
 }
 
 function getMagnusAccel(ball: BallState): Vec3 {
@@ -435,7 +440,7 @@ function getMagnusAccel(ball: BallState): Vec3 {
   const speed = Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z)
   if (speed < 1.0) return { x: 0, y: 0, z: 0 }
 
-  const curveFactor = getLateralCurveFactor(ball.startZ ?? 20, ball.pos.z)
+  const curveFactor = getLateralCurveFactor(ball.startZ ?? 20, ball.pos.z, ball.wallZ)
   const lateralAccel = ball.spinY * speed * 0.044 * curveFactor
 
   let dipAccel = 0
@@ -966,20 +971,23 @@ export function stepPhysics(
   return { crossedGoalLine, isGoalNow }
 }
 
-// Gera prévia curta da trajetória inicial para o modo Arrastar (sem entregar o vento)
+// Gera prévia sutil da trajetória passando pela barreira e iniciando a curva logo após ela
 export function simulatePreviewCurve(
   kickType: KickType,
   aimNorm: number,
   heightNorm: number,
   curveNorm: number,
   situation: SituationType,
-  ballStart: { x: number; z: number }
+  ballStart: { x: number; z: number },
+  wallZ?: number
 ): Vec3[] {
+  const wz = wallZ !== undefined && wallZ > 0.5 ? wallZ : estimateWallZ(ballStart.z)
   const launch = computeLaunchParams(kickType, aimNorm, heightNorm, curveNorm, NEUTRAL_TACTICAL, situation, ballStart)
   const sim: BallState = {
     pos: { x: ballStart.x, y: BALL_RADIUS, z: ballStart.z },
     vel: { ...launch.vel },
     startZ: ballStart.z,
+    wallZ: wz,
     spinX: launch.spinX,
     spinY: launch.spinY,
     rotAngle: 0,
@@ -1002,9 +1010,9 @@ export function simulatePreviewCurve(
   }
 
   const pts: Vec3[] = [{ ...sim.pos }]
-  const maxTravelZ = Math.max(5.5, Math.min(9.6, ballStart.z * 0.46))
-  const step = 0.016
-  const maxSteps = 34
+  const maxTravelZ = Math.min(ballStart.z - 2.8, Math.max(5.5, (ballStart.z - wz) + 4.4))
+  const step = 0.015
+  const maxSteps = 52
   for (let i = 0; i < maxSteps; i++) {
     if (sim.pos.z <= 2.5 || ballStart.z - sim.pos.z >= maxTravelZ) break
     const spd = Math.hypot(sim.vel.x, sim.vel.y, sim.vel.z)

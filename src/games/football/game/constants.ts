@@ -18,6 +18,7 @@ export const BOX_DEPTH = 16.5
 // Constantes físicas
 export const SUBSTEP = 1 / 240
 export const AIR_DRAG = 0.0115
+export const AIM_MAX = 1.85 // permite mirar por fora da barreira para curvas estilo Roberto Carlos
 export const DEFENDER_WIDTH = 0.56
 export const DEFENDER_HEIGHT = 1.84
 export const DEFENDER_GAP = 0.58

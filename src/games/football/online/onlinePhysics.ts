@@ -32,6 +32,7 @@ export interface OnlineBallState {
   pos: Vec3
   vel: Vec3
   startZ: number
+  wallZ?: number
   spinX: number
   spinY: number
   knucklePhase: number
@@ -131,12 +132,16 @@ export function createOnlineWallState(defs: OnlineWallDefender[]): OnlineWallSta
 
 export function createOnlineBallFromShot(
   ballStart: { x: number; z: number },
-  shot: FootballShotPayload
+  shot: FootballShotPayload,
+  wall?: Array<{ z: number }>
 ): OnlineBallState {
+  const wallZ =
+    wall && wall.length > 0 ? wall.reduce((sum, d) => sum + d.z, 0) / wall.length : undefined
   return {
     pos: { x: ballStart.x, y: BALL_RADIUS, z: ballStart.z },
     vel: { x: shot.vel.x, y: shot.vel.y, z: shot.vel.z },
     startZ: ballStart.z,
+    wallZ,
     spinX: shot.spinX,
     spinY: shot.spinY,
     knucklePhase: shot.knucklePhase,
@@ -245,7 +250,7 @@ export function stepOnlineBall(
     let wobbleY = 0
 
     if (!skipMagnus && speed >= 1.0) {
-      latAccel = ball.spinY * speed * 0.044 * getLateralCurveFactor(ball.startZ, ball.pos.z)
+      latAccel = ball.spinY * speed * 0.044 * getLateralCurveFactor(ball.startZ, ball.pos.z, ball.wallZ)
       if (ball.kickType === 'knuckleball') {
         if (ball.time > 0.25) {
           dipAccel = -profile.dipStrength * Math.min(1, (ball.time - 0.25) / 0.22)

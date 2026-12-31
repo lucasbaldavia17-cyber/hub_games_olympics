@@ -292,6 +292,21 @@ export function evaluateTacticalCombo(params: EvaluateTacticalParams): TacticalE
     }
   }
 
+  // Jogada especial: chute por fora da barreira fechando com curva (estilo Roberto Carlos!)
+  if (
+    situation !== 'cross' &&
+    Math.abs(params.aimNorm) >= 1.05 &&
+    Math.sign(curveNorm) === -Math.sign(params.aimNorm) &&
+    absCurve >= 0.45 &&
+    (kickType === 'trivela' || kickType === 'placed')
+  ) {
+    score = Math.max(score, 0.88)
+    title = 'EFEITO ROBERTO CARLOS'
+    reason = 'Chute por fora da barreira fechando no ângulo!'
+    keeperDelayMod = Math.max(keeperDelayMod, 0.1)
+    precisionBonus = Math.max(precisionBonus, 0.85)
+  }
+
   // Sinergia com o vento (aditiva em todas as situações!)
   if (wind.speed >= 3.8 && Math.abs(wind.ax) >= 0.9 && absCurve >= 0.25) {
     if (Math.sign(curveNorm) === Math.sign(wind.ax)) {
