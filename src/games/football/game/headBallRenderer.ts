@@ -1047,32 +1047,49 @@ export function drawProHeadBallPlayer(
   ctx.fill()
   ctx.stroke()
 
+  // Topete volumoso fora do recorte (espelhado de forma perfeitamente simétrica com ctx.scale)
+  ctx.save()
+  ctx.scale(facing, 1)
+  const tuftGrad = ctx.createLinearGradient(0, headY - headR - 8, 0, headY - 12)
+  tuftGrad.addColorStop(0, mixHex(hairColor, [255, 255, 255], 0.16))
+  tuftGrad.addColorStop(1, hairColor)
+  ctx.fillStyle = tuftGrad
+  ctx.strokeStyle = '#0f172a'
+  ctx.lineWidth = 2.2
+  ctx.beginPath()
+  ctx.moveTo(-18, headY - headR + 5)
+  ctx.quadraticCurveTo(-4, headY - headR - 8, 12, headY - headR - 1)
+  ctx.quadraticCurveTo(22, headY - headR + 2, 24, headY - 17)
+  ctx.lineTo(-14, headY - 17)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+
   // Cabelo estilizado + faixa atlética recortados no topo da cabeça
   ctx.save()
   ctx.beginPath()
   ctx.arc(0, headY, headR - 1, 0, Math.PI * 2)
   ctx.clip()
 
-  // Cabelo escuro com topete frontal atlético
-  const hairGrad = ctx.createLinearGradient(0, headY - headR, 0, headY - 6)
+  // Cobertura completa do cabelo (100% simétrica em ambos os lados!)
+  ctx.save()
+  ctx.scale(facing, 1)
+  const hairGrad = ctx.createLinearGradient(0, headY - headR, 0, headY - 4)
   hairGrad.addColorStop(0, mixHex(hairColor, [255, 255, 255], 0.14))
   hairGrad.addColorStop(1, hairColor)
   ctx.fillStyle = hairGrad
+  // Topo completo acima da faixa
+  ctx.fillRect(-headR - 2, headY - headR - 2, headR * 2 + 4, headR - 10)
+  // Nuca e costeleta atrás da orelha
   ctx.beginPath()
-  ctx.arc(0, headY - 5, headR + 1, Math.PI * 0.96, Math.PI * 2.04)
-  ctx.quadraticCurveTo(facing * 12, headY - 15, facing * 24, headY - 22)
-  ctx.lineTo(facing * 32, headY - 30)
-  ctx.lineTo(-facing * 32, headY - 30)
+  ctx.moveTo(-headR - 2, headY - 15)
+  ctx.lineTo(-10, headY - 15)
+  ctx.quadraticCurveTo(-14, headY - 2, -22, headY + 11)
+  ctx.lineTo(-headR - 2, headY + 12)
   ctx.closePath()
   ctx.fill()
-
-  // Topete espetado esportivo
-  ctx.beginPath()
-  ctx.moveTo(facing * 2, headY - headR + 2)
-  ctx.quadraticCurveTo(facing * 18, headY - headR - 3, facing * 24, headY - 15)
-  ctx.quadraticCurveTo(facing * 12, headY - 14, -facing * 4, headY - 15)
-  ctx.closePath()
-  ctx.fill()
+  ctx.restore()
 
   // Faixa atlética (headband) nas cores do país/time
   const bandY = headY - 15
