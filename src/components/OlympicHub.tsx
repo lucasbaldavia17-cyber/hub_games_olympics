@@ -86,6 +86,15 @@ const FOOTBALL_CARDS: FootballCardDef[] = [
     badgeType: 'new',
   },
   {
+    id: 'world_cup',
+    title: 'Copa do Mundo',
+    subtitle: 'Mata-mata com 16 seleções! Escolha seu país e conquiste a taça!',
+    cat: 'Torneio • 16 Seleções',
+    accent: '#facc15',
+    badge: 'NOVO',
+    badgeType: 'new',
+  },
+  {
     id: 'online',
     title: 'Arena Online Futebol',
     subtitle: '1×1 e 2×2 • Todos os 5 modos de futebol em tempo real!',
@@ -249,7 +258,7 @@ export function OlympicHub({
             }}
           >
             ⚽ Futebol
-            <span className="oh-tab-count">7 MODOS</span>
+            <span className="oh-tab-count">8 MODOS</span>
           </button>
         </nav>
       </section>

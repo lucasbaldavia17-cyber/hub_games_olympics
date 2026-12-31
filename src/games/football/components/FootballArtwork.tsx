@@ -5,6 +5,52 @@ interface FootballArtworkProps {
 }
 
 export function FootballArtwork({ mode }: FootballArtworkProps) {
+  if (mode === 'world_cup') {
+    return (
+      <svg viewBox="0 0 280 120" className="oh-art-svg">
+        <defs>
+          <linearGradient id="fb-wc-bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#0b132b" />
+            <stop offset="50%" stopColor="#1e293b" />
+            <stop offset="100%" stopColor="#422006" />
+          </linearGradient>
+          <linearGradient id="fb-wc-gold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#fef08a" />
+            <stop offset="50%" stopColor="#facc15" />
+            <stop offset="100%" stopColor="#a16207" />
+          </linearGradient>
+        </defs>
+        <rect width="280" height="120" fill="url(#fb-wc-bg)" />
+        {/* Linhas de chaveamento mata-mata */}
+        <g stroke="rgba(250,204,21,0.38)" strokeWidth="2" fill="none">
+          <path d="M18 28 H56 V48 H92" />
+          <path d="M18 68 H56 V48" />
+          <path d="M18 96 H56 V84 H92 V60 H112" />
+          <path d="M262 28 H224 V48 H188" />
+          <path d="M262 68 H224 V48" />
+          <path d="M262 96 H224 V84 H188 V60 H168" />
+        </g>
+        {/* Brilho atrás da taça */}
+        <circle cx="140" cy="56" r="38" fill="rgba(250,204,21,0.18)" />
+        {/* Taça Dourada */}
+        <g transform="translate(140,60)">
+          <path d="M-22 36 H22 L16 26 H-16 Z" fill="url(#fb-wc-gold)" stroke="#713f12" strokeWidth="1.5" />
+          <rect x="-8" y="10" width="16" height="17" rx="3" fill="url(#fb-wc-gold)" stroke="#713f12" strokeWidth="1.5" />
+          <path d="M-20 -26 C-24 0 -12 12 0 12 C12 12 24 0 20 -26 Z" fill="url(#fb-wc-gold)" stroke="#713f12" strokeWidth="1.5" />
+          <circle cx="0" cy="-24" r="14" fill="url(#fb-wc-gold)" stroke="#713f12" strokeWidth="1.5" />
+          <path d="M-6 -28 Q0 -34 6 -28" stroke="#ffffff" strokeWidth="2" fill="none" opacity="0.7" />
+        </g>
+        {/* Estrelinhas */}
+        <g fill="#fef08a">
+          <circle cx="106" cy="24" r="2.2" />
+          <circle cx="174" cy="24" r="2.2" />
+          <circle cx="96" cy="40" r="1.6" />
+          <circle cx="184" cy="40" r="1.6" />
+        </g>
+      </svg>
+    )
+  }
+
   if (mode === 'head_ball') {
     return (
       <svg viewBox="0 0 280 120" className="oh-art-svg">

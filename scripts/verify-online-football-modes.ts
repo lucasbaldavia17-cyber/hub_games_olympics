@@ -3,6 +3,13 @@ import { io, type Socket } from 'socket.io-client'
 import { createKickoffBoard, simulateShotToCompletion } from '../server/src/sports/buttonSoccerSim.ts'
 import { evaluateGoalBeauty } from '../src/games/football/game/scoreHeroLevels.ts'
 import { HB_BALL_R, HB_GOAL_H, HB_GOAL_W, HB_GROUND_Y, HB_W, stepHeadBallPhysics } from '../src/games/football/game/headBallPhysics.ts'
+import { COUNTRIES } from '../src/shared/countries.ts'
+import {
+  advanceWorldCupAfterPlayerMatch,
+  createWorldCupTournament,
+  getDisciplineForRound,
+  getPlayerCurrentMatch,
+} from '../src/games/football/game/worldCupBracket.ts'
 
 const SERVER_URL = 'http://localhost:3001'
 
@@ -180,6 +187,52 @@ async function run() {
     console.log(
       `✓ [UNIT] Beleza do Gol: simples=${straightGoal.beautyScore} (${straightGoal.beautyTag}) vs elaborada=${masterclassGoal.beautyScore} (${masterclassGoal.beautyTag})`
     )
+  }
+
+  // 0.2 Testes unitários da Copa do Mundo (16 seleções, chaveamento, campeão e eliminação)
+  {
+    assert.equal(COUNTRIES.length, 16, 'Copa do Mundo exige exatamente 16 seleções')
+    const bra = COUNTRIES.find((c) => c.code === 'BRA')!
+    let cup = createWorldCupTournament(bra, 'mixed')
+    assert.equal(cup.rounds[0].length, 8, 'Oitavas deve ter 8 confrontos')
+    assert.equal(cup.rounds[1].length, 4, 'Quartas deve ter 4 confrontos')
+    assert.equal(cup.rounds[2].length, 2, 'Semifinal deve ter 2 confrontos')
+    assert.equal(cup.rounds[3].length, 1, 'Final deve ter 1 confronto')
+    const uniqueCodes = new Set<string>()
+    for (const m of cup.rounds[0]) {
+      uniqueCodes.add(m.teamA!.code)
+      uniqueCodes.add(m.teamB!.code)
+    }
+    assert.equal(uniqueCodes.size, 16, 'Todas as 16 seleções devem ser únicas nas Oitavas')
+    assert.equal(getDisciplineForRound('mixed', 0), 'penalties')
+    assert.equal(getDisciplineForRound('mixed', 1), 'button_soccer')
+    assert.equal(getDisciplineForRound('mixed', 2), 'head_ball')
+    assert.equal(getDisciplineForRound('mixed', 3), 'head_ball')
+
+    // Caminho até Campeão Mundial
+    let lastMedal = 'none'
+    for (let r = 0; r < 4; r++) {
+      const cur = getPlayerCurrentMatch(cup)
+      assert.ok(cur, `Deveria existir jogo do jogador na fase ${r}`)
+      const adv = advanceWorldCupAfterPlayerMatch(cup, { won: true, goalsFor: 3, goalsAgainst: 1, score: 600 })
+      cup = adv.next
+      lastMedal = adv.medal
+      for (const slot of cup.rounds[r]) {
+        assert.ok(slot.winner, `Todos os jogos da fase ${r} devem ter vencedor`)
+        assert.notEqual(slot.scoreA, slot.scoreB, 'Jogos da IA não podem terminar empatados')
+      }
+    }
+    assert.equal(cup.status, 'champion')
+    assert.equal(lastMedal, 'gold')
+
+    // Eliminação na semifinal -> bronze
+    let cupSemi = createWorldCupTournament(bra, 'head_ball')
+    cupSemi = advanceWorldCupAfterPlayerMatch(cupSemi, { won: true, goalsFor: 2, goalsAgainst: 0, score: 400 }).next
+    cupSemi = advanceWorldCupAfterPlayerMatch(cupSemi, { won: true, goalsFor: 2, goalsAgainst: 1, score: 400 }).next
+    const semiLoss = advanceWorldCupAfterPlayerMatch(cupSemi, { won: false, goalsFor: 1, goalsAgainst: 2, score: 200 })
+    assert.equal(semiLoss.next.status, 'eliminated')
+    assert.equal(semiLoss.medal, 'bronze')
+    console.log('✓ [UNIT] Copa do Mundo 16 seleções OK: chaveamento único, IA sem empate, Campeão (🥇) e Semifinal (🥉)!')
   }
 
   const a = await connectClient('A')

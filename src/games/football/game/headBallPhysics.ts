@@ -298,17 +298,22 @@ export function stepHeadBallPhysics(
 
 export function chooseHeadBallAiInput(
   ai: HeadBallEntity,
-  ball: HeadBallBall
+  ball: HeadBallBall,
+  difficulty = 0.72
 ): HeadBallInput {
-  const targetX = ball.x > HB_W * 0.25 ? ball.x + 18 : HB_W - 140
+  const d = Math.max(0.4, Math.min(1.0, difficulty))
+  const defendBias = 140 - d * 35
+  const targetX = ball.x > HB_W * (0.38 - d * 0.16) ? ball.x + (26 - d * 12) : HB_W - defendBias
   const dx = targetX - ai.x
+  const deadZone = 26 - d * 14
   let move: -1 | 0 | 1 = 0
-  if (dx < -14) move = -1
-  else if (dx > 14) move = 1
+  if (dx < -deadZone) move = -1
+  else if (dx > deadZone) move = 1
 
-  const closeToBall = Math.abs(ball.x - ai.x) < 76
-  const ballAbove = ball.y < ai.y - 42 && ball.y > 140
-  const jump = closeToBall && ballAbove && ball.vy > -180
-  const kick = Math.hypot(ball.x - (ai.x - 32), ball.y - (ai.y + 6)) < 92
+  const closeToBall = Math.abs(ball.x - ai.x) < 68 + d * 20
+  const ballAbove = ball.y < ai.y - 40 && ball.y > 125
+  const jump = closeToBall && ballAbove && ball.vy > -180 && (d > 0.65 || ball.x > HB_W * 0.5)
+  const kickRange = 64 + d * 34
+  const kick = Math.hypot(ball.x - (ai.x - 32), ball.y - (ai.y + 6)) < kickRange
   return { move, jump, kick }
 }

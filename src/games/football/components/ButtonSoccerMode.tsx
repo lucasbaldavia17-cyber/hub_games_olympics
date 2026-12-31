@@ -45,6 +45,11 @@ interface ButtonSoccerModeProps {
   onToggleMute: () => void
   onBackToFootball: () => void
   onFinishScore: (score: number) => void
+  forcedRival?: Country
+  aiDifficulty?: number
+  stageBadge?: string
+  autoStart?: boolean
+  onMatchEnd?: (res: { won: boolean; goalsFor: number; goalsAgainst: number; score: number }) => void
 }
 
 type BsPhase = 'intro' | 'aim' | 'ai_think' | 'moving' | 'goal_pause' | 'finished'
@@ -73,9 +78,14 @@ export function ButtonSoccerMode({
   onToggleMute,
   onBackToFootball,
   onFinishScore,
+  forcedRival,
+  aiDifficulty = 0.66,
+  stageBadge,
+  autoStart = false,
+  onMatchEnd,
 }: ButtonSoccerModeProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const [rival, setRival] = useState<Country>(() => pickRival(country.code))
+  const [rival, setRival] = useState<Country>(() => forcedRival ?? pickRival(country.code))
   const [phase, setPhase] = useState<BsPhase>('intro')
   const [turn, setTurn] = useState<'player' | 'ai'>('player')
   const [playerGoals, setPlayerGoals] = useState(0)
@@ -197,18 +207,18 @@ export function ButtonSoccerMode({
       setPhase('aim')
     } else {
       st.aiThinkTimer = 0.7
-      const move = chooseAiMove(st.caps, st.ball, 0.66)
+      const move = chooseAiMove(st.caps, st.ball, aiDifficulty)
       st.aiPlanned = { ...move, power: pickAiPower(st) }
       st.phase = 'ai_think'
       setPhase('ai_think')
     }
-  }, [])
+  }, [aiDifficulty])
 
-  const startGame = () => {
+  const startGame = useCallback(() => {
     soundEngine.unlock()
     soundEngine.playWhistle()
     reportedRef.current = false
-    setRival(pickRival(country.code))
+    setRival(forcedRival ?? pickRival(country.code))
     const st = stRef.current
     st.playerGoals = 0
     st.aiGoals = 0
@@ -225,7 +235,12 @@ export function ButtonSoccerMode({
     setBanner(null)
     setPowerToast(null)
     resetBoard('player')
-  }
+  }, [country.code, forcedRival, resetBoard])
+
+  useEffect(() => {
+    if (autoStart) startGame()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, forcedRival?.code])
 
   const handleTogglePower = (id: ButtonSoccerPower) => {
     const st = stRef.current
@@ -869,6 +884,7 @@ export function ButtonSoccerMode({
         </div>
 
         <div className="oh-gk-stats oh-glass" style={{ gap: 10 }}>
+          {stageBadge && <span className="oh-target-pill" style={{ color: '#fde047' }}>{stageBadge}</span>}
           <span className="oh-target-pill">{country.flag} <strong>{playerGoals}</strong></span>
           <span style={{ opacity: 0.55, fontSize: 11 }}>×</span>
           <span className="oh-target-pill"><strong>{aiGoals}</strong> {rival.flag}</span>
@@ -946,10 +962,28 @@ export function ButtonSoccerMode({
             {country.flag} <strong>{playerGoals}</strong> × <strong>{aiGoals}</strong> {rival.flag} • <strong>{score} pts</strong>
           </p>
           <div className="oh-btn-row">
-            <button className="oh-primary-btn" onClick={startGame}>
-              <RotateCcw size={16} /> Revanche
-            </button>
-            <button className="oh-btn-ghost" onClick={onBackToFootball}>← Futebol</button>
+            {onMatchEnd ? (
+              <button
+                className="oh-primary-btn"
+                onClick={() =>
+                  onMatchEnd({
+                    won: playerGoals >= WIN_GOALS,
+                    goalsFor: playerGoals,
+                    goalsAgainst: aiGoals,
+                    score,
+                  })
+                }
+              >
+                Continuar na Copa →
+              </button>
+            ) : (
+              <>
+                <button className="oh-primary-btn" onClick={startGame}>
+                  <RotateCcw size={16} /> Revanche
+                </button>
+                <button className="oh-btn-ghost" onClick={onBackToFootball}>← Futebol</button>
+              </>
+            )}
           </div>
         </div>
       )}

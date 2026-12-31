@@ -28,6 +28,12 @@ interface HeadBallModeProps {
   onToggleMute: () => void
   onBackToFootball: () => void
   onFinishScore: (score: number) => void
+  forcedRival?: Country
+  aiDifficulty?: number
+  matchDurationSec?: number
+  stageBadge?: string
+  autoStart?: boolean
+  onMatchEnd?: (res: { won: boolean; goalsFor: number; goalsAgainst: number; score: number }) => void
 }
 
 type HbPhase = 'intro' | 'playing' | 'goal_pause' | 'finished'
@@ -53,13 +59,19 @@ export function HeadBallMode({
   onToggleMute,
   onBackToFootball,
   onFinishScore,
+  forcedRival,
+  aiDifficulty = 0.72,
+  matchDurationSec = 60,
+  stageBadge,
+  autoStart = false,
+  onMatchEnd,
 }: HeadBallModeProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const [rival, setRival] = useState<Country>(() => pickRival(country.code))
+  const [rival, setRival] = useState<Country>(() => forcedRival ?? pickRival(country.code))
   const [phase, setPhase] = useState<HbPhase>('intro')
   const [scoreA, setScoreA] = useState(0)
   const [scoreB, setScoreB] = useState(0)
-  const [timeLeft, setTimeLeft] = useState(60)
+  const [timeLeft, setTimeLeft] = useState(matchDurationSec)
   const [isGoldenGoal, setIsGoldenGoal] = useState(false)
   const [goalBanner, setGoalBanner] = useState<string | null>(null)
   const [powerToast, setPowerToast] = useState<string | null>(null)
@@ -120,15 +132,15 @@ export function HeadBallMode({
     st.lastScorer = null
   }
 
-  const startGame = () => {
+  const startGame = useCallback(() => {
     soundEngine.unlock()
     soundEngine.playWhistle()
     reportedRef.current = false
-    setRival(pickRival(country.code))
+    setRival(forcedRival ?? pickRival(country.code))
     const st = stRef.current
     st.scoreA = 0
     st.scoreB = 0
-    st.timeLeft = 60
+    st.timeLeft = matchDurationSec
     st.isGoldenGoal = false
     st.powerCooldownUntil = 0
     st.goalHeightA = HB_GOAL_H
@@ -140,14 +152,19 @@ export function HeadBallMode({
     resetPositions()
     setScoreA(0)
     setScoreB(0)
-    setTimeLeft(60)
+    setTimeLeft(matchDurationSec)
     setIsGoldenGoal(false)
     setGoalBanner(null)
     setCooldownLeft(0)
     setCooldownRatio(0)
     st.phase = 'playing'
     setPhase('playing')
-  }
+  }, [country.code, forcedRival, matchDurationSec])
+
+  useEffect(() => {
+    if (autoStart) startGame()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, forcedRival?.code])
 
   const activatePower = (power: HeadBallPower) => {
     const st = stRef.current
@@ -261,7 +278,7 @@ export function HeadBallMode({
           setCooldownRatio(remMs / HB_POWER_COOLDOWN_MS)
         }
 
-        const aiInp = chooseHeadBallAiInput(st.players[1], st.ball)
+        const aiInp = chooseHeadBallAiInput(st.players[1], st.ball, aiDifficulty)
         const scoredBy = stepHeadBallPhysics(
           dt,
           st.players,
@@ -488,6 +505,7 @@ export function HeadBallMode({
         </div>
 
         <div className="oh-gk-stats oh-glass" style={{ gap: 10 }}>
+          {stageBadge && <span className="oh-target-pill" style={{ color: '#fde047' }}>{stageBadge}</span>}
           <span className="oh-target-pill">{country.flag} <strong>{scoreA}</strong></span>
           <span className="oh-target-pill" style={{ color: isGoldenGoal ? '#facc15' : '#38bdf8' }}>
             {isGoldenGoal ? '⚡ OURO' : `${timeLeft}s`}
@@ -616,10 +634,28 @@ export function HeadBallMode({
             {country.flag} <strong>{scoreA}</strong> × <strong>{scoreB}</strong> {rival.flag}
           </p>
           <div className="oh-btn-row">
-            <button className="oh-primary-btn" onClick={startGame}>
-              <RotateCcw size={16} /> Revanche
-            </button>
-            <button className="oh-btn-ghost" onClick={onBackToFootball}>← Futebol</button>
+            {onMatchEnd ? (
+              <button
+                className="oh-primary-btn"
+                onClick={() =>
+                  onMatchEnd({
+                    won: scoreA > scoreB,
+                    goalsFor: scoreA,
+                    goalsAgainst: scoreB,
+                    score: scoreA * 400 + (scoreA > scoreB ? 900 : 0),
+                  })
+                }
+              >
+                Continuar na Copa →
+              </button>
+            ) : (
+              <>
+                <button className="oh-primary-btn" onClick={startGame}>
+                  <RotateCcw size={16} /> Revanche
+                </button>
+                <button className="oh-btn-ghost" onClick={onBackToFootball}>← Futebol</button>
+              </>
+            )}
           </div>
         </div>
       )}

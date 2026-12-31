@@ -1309,3 +1309,329 @@ body,
     font-size: 10.5px;
   }
 }
+
+/* === COPA DO MUNDO (MATA-MATA 16 SELEÇÕES) === */
+.wc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow-y: auto;
+  background: radial-gradient(circle at 50% 0%, rgba(250, 204, 21, 0.22), transparent 46%),
+    radial-gradient(circle at 85% 90%, rgba(34, 197, 94, 0.16), transparent 45%),
+    linear-gradient(180deg, #070f20 0%, #050a14 100%);
+  padding: max(14px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(28px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+}
+
+.wc-shell {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.wc-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wc-title-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 800;
+  color: #fef08a;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  background: rgba(66, 32, 6, 0.55);
+}
+
+.wc-hero {
+  text-align: center;
+  padding: 4px 0;
+}
+
+.wc-hero h1 {
+  margin: 0;
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: clamp(28px, 5vw, 44px);
+  letter-spacing: 0.05em;
+  background: linear-gradient(180deg, #fef9c3 0%, #facc15 60%, #d97706 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.wc-hero p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: #cbd5e1;
+}
+
+.wc-section-label {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #fde047;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.wc-countries-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 8px;
+}
+
+.wc-country-card {
+  padding: 10px 8px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.wc-country-card:hover {
+  transform: translateY(-2px);
+}
+
+.wc-country-card.active {
+  border-color: #facc15;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.2), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.28);
+}
+
+.wc-country-flag {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.wc-country-name {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.wc-kit-bar {
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+}
+
+.wc-stars {
+  font-size: 10.5px;
+  color: #fde047;
+  font-weight: 800;
+}
+
+.wc-disciplines-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.wc-disc-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.8);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wc-disc-card.active {
+  border-color: var(--wc-accent, #facc15);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--wc-accent, #facc15) 36%, transparent);
+}
+
+.wc-disc-title {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-weight: 800;
+  font-size: 14.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wc-disc-desc {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+/* Next Match / Result Banner */
+.wc-match-banner {
+  padding: 18px;
+  border-radius: 20px;
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.96));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.wc-match-versus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.wc-vs-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 100px;
+}
+
+.wc-vs-flag {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.wc-vs-name {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.wc-vs-x {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 24px;
+  font-weight: 900;
+  color: #fde047;
+}
+
+/* Bracket 4 columns */
+.wc-bracket-scroll {
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.wc-bracket-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(195px, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.wc-round-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wc-round-head {
+  text-align: center;
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.wc-round-head.active {
+  color: #0f172a;
+  background: #facc15;
+  border-color: #fef08a;
+}
+
+.wc-round-slots {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 8px;
+}
+
+.wc-slot-card {
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.wc-slot-card.player {
+  border-color: #facc15;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.22);
+  background: rgba(66, 32, 6, 0.35);
+}
+
+.wc-slot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.wc-slot-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wc-slot-team.winner {
+  color: #4ade80;
+  font-weight: 800;
+}
+
+.wc-slot-team.loser {
+  opacity: 0.45;
+}
+
+.wc-slot-score {
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-weight: 800;
+  color: #fde047;
+  min-width: 14px;
+  text-align: right;
+}
+
+@media (max-width: 560px) {
+  .wc-countries-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .wc-disciplines-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .wc-country-flag {
+    font-size: 22px;
+  }
+  .wc-country-name {
+    font-size: 11px;
+  }
+}

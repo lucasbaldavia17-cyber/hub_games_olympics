@@ -35,6 +35,10 @@ interface PenaltyShootoutModeProps {
   onToggleMute: () => void
   onBackToFootball: () => void
   onFinishScore: (score: number) => void
+  forcedRival?: Country
+  stageBadge?: string
+  autoStart?: boolean
+  onMatchEnd?: (res: { won: boolean; goalsFor: number; goalsAgainst: number; score: number }) => void
 }
 
 type PenaltyStyle = 'placed' | 'power' | 'panenka'
@@ -81,9 +85,13 @@ export function PenaltyShootoutMode({
   onToggleMute,
   onBackToFootball,
   onFinishScore,
+  forcedRival,
+  stageBadge,
+  autoStart = false,
+  onMatchEnd,
 }: PenaltyShootoutModeProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const [rival, setRival] = useState<Country>(() => pickRival(country.code))
+  const [rival, setRival] = useState<Country>(() => forcedRival ?? pickRival(country.code))
   const [phase, setPhase] = useState<PenPhase>('intro')
   const [turn, setTurn] = useState<'kick' | 'save'>('kick')
   const [style, setStyle] = useState<PenaltyStyle>('placed')
@@ -262,10 +270,10 @@ export function PenaltyShootoutMode({
     }
   }, [checkShootoutEnd, finishMatch, resetKickBall])
 
-  const startGame = () => {
+  const startGame = useCallback(() => {
     soundEngine.unlock()
     soundEngine.playWhistle()
-    const newRival = pickRival(country.code)
+    const newRival = forcedRival ?? pickRival(country.code)
     setRival(newRival)
     reportedRef.current = false
     const st = stRef.current
@@ -292,7 +300,12 @@ export function PenaltyShootoutMode({
     setBanner(null)
     setTurn('kick')
     setPhase('kick_aim')
-  }
+  }, [country.code, forcedRival, resetKickBall])
+
+  useEffect(() => {
+    if (autoStart) startGame()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, forcedRival?.code])
 
   const launchPlayerShot = useCallback(() => {
     const st = stRef.current
@@ -1119,6 +1132,11 @@ export function PenaltyShootoutMode({
 
       {phase !== 'intro' && phase !== 'finished' && (
         <div className="oh-float-hud">
+          {stageBadge && (
+            <div className="oh-pill-box oh-glass" style={{ color: '#fde047' }}>
+              {stageBadge}
+            </div>
+          )}
           <div className="oh-pill-box oh-glass">
             {turn === 'kick' ? '⚽ SUA COBRANÇA' : '🧤 SUA DEFESA'}
           </div>
@@ -1186,10 +1204,28 @@ export function PenaltyShootoutMode({
             {country.flag} <strong>{myResults.filter(Boolean).length}</strong> × <strong>{rivalResults.filter(Boolean).length}</strong> {rival.flag} • <strong>{score} pts</strong>
           </p>
           <div className="oh-btn-row">
-            <button className="oh-primary-btn" onClick={startGame}>
-              <RotateCcw size={16} /> Jogar de Novo
-            </button>
-            <button className="oh-btn-ghost" onClick={onBackToFootball}>← Futebol</button>
+            {onMatchEnd ? (
+              <button
+                className="oh-primary-btn"
+                onClick={() =>
+                  onMatchEnd({
+                    won: winner === 'player',
+                    goalsFor: myResults.filter(Boolean).length,
+                    goalsAgainst: rivalResults.filter(Boolean).length,
+                    score,
+                  })
+                }
+              >
+                Continuar na Copa →
+              </button>
+            ) : (
+              <>
+                <button className="oh-primary-btn" onClick={startGame}>
+                  <RotateCcw size={16} /> Jogar de Novo
+                </button>
+                <button className="oh-btn-ghost" onClick={onBackToFootball}>← Futebol</button>
+              </>
+            )}
           </div>
         </div>
       )}

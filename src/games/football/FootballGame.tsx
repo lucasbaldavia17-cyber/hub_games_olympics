@@ -6,6 +6,7 @@ import { HudOverlay } from './components/HudOverlay'
 import { PenaltyShootoutMode } from './components/PenaltyShootoutMode'
 import { ScoreHeroMode } from './components/ScoreHeroMode'
 import { HeadBallMode } from './components/HeadBallMode'
+import { WorldCupMode } from './components/WorldCupMode'
 import type { GameEngine } from './game/engine'
 import type { ControlMode, GameMode, GameSnapshot, KickType, PracticeSettings } from './game/types'
 import type { Country, FootballModeId, MedalType } from '../../shared/types'
@@ -170,6 +171,18 @@ export function FootballGame({
         onToggleMute={onToggleMute}
         onBackToFootball={onBackToHub}
         onFinishScore={(score) => onRecordResult(score)}
+      />
+    )
+  }
+
+  if (mode === 'world_cup') {
+    return (
+      <WorldCupMode
+        country={country}
+        muted={muted}
+        onToggleMute={onToggleMute}
+        onBackToFootball={onBackToHub}
+        onFinishTournament={(score, forcedMedal) => onRecordResult(score, forcedMedal)}
       />
     )
   }
