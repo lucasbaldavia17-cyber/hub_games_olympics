@@ -416,18 +416,18 @@ export function computeLaunchParams(
 
 /**
  * Fator de efeito lateral (curva Magnus) com perfil de sino contínuo C¹ (sem "tranco"):
- * - 0% -> 18%: 0 (saída reta para onde foi apontada)
- * - 18% -> 82%: sino assimétrico sin² com pico em ~45% (coração do 2º terço)
- * - 82% -> 100%: 0 (segue suavemente o arco formado até o gol)
+ * - 0% -> 8%: 0 (saída reta do pé)
+ * - 8% -> 82%: sino assimétrico sin², engatando suavemente em ~20% até o 2º terço
+ * - 82% -> 100%: 0 (segue o arco formado até o gol)
  */
 export function getLateralCurveFactor(startZ: number, currentZ: number): number {
   const totalZ = Math.max(4, startZ)
   const progress = Math.max(0, Math.min(1, (totalZ - currentZ) / totalZ))
-  if (progress <= 0.18 || progress >= 0.82) return 0
-  // Sino C¹ contínuo (sin²): entrada e saída completamente graduais, sem "tranco"
-  const u = (progress - 0.18) / 0.64
+  if (progress <= 0.08 || progress >= 0.82) return 0
+  // Sino C¹ contínuo (sin²): saída reta nos primeiros ~15%, curva começa gradualmente em ~20% sem tranco
+  const u = (progress - 0.08) / 0.74
   const bell = Math.sin(Math.PI * u)
-  return bell * bell * (1.35 - 0.65 * u) * 2.55
+  return bell * bell * (1.3 - 0.6 * u) * 2.08
 }
 
 function getMagnusAccel(ball: BallState): Vec3 {
@@ -1002,9 +1002,9 @@ export function simulatePreviewCurve(
   }
 
   const pts: Vec3[] = [{ ...sim.pos }]
-  const maxTravelZ = Math.max(6.5, Math.min(11.5, ballStart.z * 0.54))
+  const maxTravelZ = Math.max(5.5, Math.min(9.6, ballStart.z * 0.46))
   const step = 0.016
-  const maxSteps = 40
+  const maxSteps = 34
   for (let i = 0; i < maxSteps; i++) {
     if (sim.pos.z <= 2.5 || ballStart.z - sim.pos.z >= maxTravelZ) break
     const spd = Math.hypot(sim.vel.x, sim.vel.y, sim.vel.z)
