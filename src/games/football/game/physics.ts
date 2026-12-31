@@ -429,10 +429,10 @@ export function getLateralCurveFactor(startZ: number, currentZ: number, wallZ?: 
   if (currentZ >= wz) return 0
   const postDist = Math.max(2.5, wz)
   const u = Math.max(0, Math.min(1, (wz - currentZ) / postDist))
-  // Rampa C¹ gradual nos primeiros 35% do trecho pós-barreira: zero tranco e curva forte de volta pro gol
-  const r = Math.min(1, u / 0.35)
+  // Rampa C¹ gradual nos primeiros 42% do trecho pós-barreira: curva mais suave e natural
+  const r = Math.min(1, u / 0.42)
   const smooth = r * r * (3 - 2 * r)
-  return smooth * 3.4
+  return smooth * 2.70
 }
 
 function getMagnusAccel(ball: BallState): Vec3 {

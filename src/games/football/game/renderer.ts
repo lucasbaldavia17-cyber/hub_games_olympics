@@ -12,7 +12,6 @@ import {
   SIX_YARD_WIDTH,
 } from './constants'
 import { aimTargetFromNormalized, projectPoint } from './projection'
-import { simulatePreviewCurve } from './physics'
 import { drawOlympicSoccerBall } from './ballRenderer'
 import { drawAthleticGoalkeeper, drawAthleticPlayer } from './playerRenderer'
 import type {
@@ -1474,83 +1473,76 @@ function drawClassicOverlays(ctx: CanvasRenderingContext2D, state: RenderContext
     ctx.fillRect(fillX, barY + 3, Math.abs(markerX - center), barH - 6)
     drawBarCursor(ctx, markerX, barY + barH * 0.5, profile.color)
 
-    // Linha curva 3D sutil mostrando a saída reta passando pela barreira e o início da curva após ela
-    const wallZ =
-      state.wall.length > 0
-        ? state.wall.reduce((sum, d) => sum + d.z, 0) / state.wall.length
-        : undefined
-    const preview3d = simulatePreviewCurve(
-      kickType,
-      classic.aimValue,
-      classic.powerValue,
-      classic.curveValue,
-      situation,
-      ballStart,
-      wallZ
-    )
-    const pts = preview3d
-      .map((p) => projectPoint(p, camera, width, height))
-      .filter((p) => p.visible)
-
-    if (pts.length >= 2) {
-      drawSubtleCurveHint(ctx, pts, profile.color, time)
+    // Indicador compacto estilo Magical Kicks logo acima da bola (apenas lado/intensidade do efeito)
+    const ballP = projectPoint({ x: ballStart.x, y: BALL_RADIUS, z: ballStart.z }, camera, width, height)
+    if (ballP.visible) {
+      const ballR = Math.max(14, BALL_RADIUS * ballP.scale)
+      drawMagicalCurveArrow(ctx, ballP.x, ballP.y, ballR, classic.curveValue, 0, profile.color, time)
     }
   }
 
   ctx.restore()
 }
 
-function drawSubtleCurveHint(
+function drawMagicalCurveArrow(
   ctx: CanvasRenderingContext2D,
-  pts: Array<{ x: number; y: number }>,
+  ballX: number,
+  ballY: number,
+  ballR: number,
+  curveNorm: number,
+  aimTilt: number,
   color: string,
   time: number
 ): void {
-  if (pts.length < 2) return
+  const len = Math.max(46, Math.min(78, ballR * 2.9))
+  const startY = ballY - ballR * 1.15
+  const clampedCurve = Math.max(-1, Math.min(1, curveNorm))
+  const cpX = 0
+  const cpY = -len * 0.58
+  const endX = clampedCurve * len * 0.68
+  const endY = -len
+  const pulse = 0.84 + Math.sin(time * 6) * 0.12
+
   ctx.save()
+  ctx.translate(ballX, startY)
+  if (aimTilt !== 0) ctx.rotate(aimTilt)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
 
-  const segCount = pts.length - 1
-  for (let i = 0; i < segCount; i++) {
-    const p0 = pts[i]
-    const p1 = pts[i + 1]
-    const progress = i / segCount
-    const fade = Math.pow(1 - progress, 1.25)
+  // Halo translúcido suave
+  ctx.strokeStyle = color
+  ctx.lineWidth = 6
+  ctx.globalAlpha = 0.20 * pulse
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.quadraticCurveTo(cpX, cpY, endX, endY)
+  ctx.stroke()
 
-    // Halo muito suave
-    ctx.strokeStyle = color
-    ctx.lineWidth = 4.5 * (1 - progress * 0.65)
-    ctx.globalAlpha = 0.14 * fade
-    ctx.beginPath()
-    ctx.moveTo(p0.x, p0.y)
-    ctx.lineTo(p1.x, p1.y)
-    ctx.stroke()
+  // Linha curva limpa com gradiente vertical (suave na base, nítida na ponta)
+  const lineGrad = ctx.createLinearGradient(0, 0, endX, endY)
+  lineGrad.addColorStop(0, `${color}22`)
+  lineGrad.addColorStop(0.45, `${color}bb`)
+  lineGrad.addColorStop(1, color)
+  ctx.strokeStyle = lineGrad
+  ctx.lineWidth = 3
+  ctx.globalAlpha = 0.88 * pulse
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.quadraticCurveTo(cpX, cpY, endX, endY)
+  ctx.stroke()
 
-    // Linha principal fina e afunilada que dissolve no ar
-    ctx.lineWidth = Math.max(0.8, 2.6 * (1 - progress * 0.72))
-    ctx.globalAlpha = 0.52 * fade
-    ctx.beginPath()
-    ctx.moveTo(p0.x, p0.y)
-    ctx.lineTo(p1.x, p1.y)
-    ctx.stroke()
-  }
-
-  // 3 micro-pulsos translúcidos deslizando pelo arco para sugerir direção e curva
-  for (let k = 0; k < 3; k++) {
-    const u = (time * 0.85 + k / 3) % 1
-    const exactIdx = u * segCount
-    const idx = Math.min(segCount - 1, Math.floor(exactIdx))
-    const frac = exactIdx - idx
-    const px = pts[idx].x + (pts[idx + 1].x - pts[idx].x) * frac
-    const py = pts[idx].y + (pts[idx + 1].y - pts[idx].y) * frac
-    const radius = Math.max(0.9, 2.6 * (1 - u * 0.6))
-    ctx.fillStyle = color
-    ctx.globalAlpha = Math.sin(u * Math.PI) * 0.52
-    ctx.beginPath()
-    ctx.arc(px, py, radius, 0, Math.PI * 2)
-    ctx.fill()
-  }
+  // Ponta em chevron alinhada à tangente final da curva
+  const ang = Math.atan2(endY - cpY, endX - cpX)
+  ctx.translate(endX, endY)
+  ctx.rotate(ang)
+  ctx.strokeStyle = color
+  ctx.lineWidth = 2.8
+  ctx.globalAlpha = 0.94 * pulse
+  ctx.beginPath()
+  ctx.moveTo(-7.5, -5.2)
+  ctx.lineTo(1.5, 0)
+  ctx.lineTo(-7.5, 5.2)
+  ctx.stroke()
 
   ctx.restore()
 }
@@ -1605,10 +1597,10 @@ function drawSwipeOverlays(ctx: CanvasRenderingContext2D, state: RenderContextSt
     return
   }
 
-  // Prévia sutil da saída inicial da bola (sem entregar vento ou ponto final)
-  if (swipe.points.length >= 2) {
-    drawSubtleCurveHint(ctx, swipe.points, profile.color, time)
-  }
+  // Indicador compacto estilo Magical Kicks logo acima da bola (não entrega a trajetória real)
+  const ballR = Math.max(14, BALL_RADIUS * ballP.scale)
+  const aimTilt = Math.max(-0.35, Math.min(0.35, swipe.aimNorm * 0.22))
+  drawMagicalCurveArrow(ctx, ballP.x, ballP.y, ballR, swipe.curveNorm, aimTilt, profile.color, time)
 
   // Badge flutuante de força e curva junto ao dedo/cursor
   const badgeX = Math.max(75, Math.min(width - 75, swipe.currX))
