@@ -71,7 +71,13 @@ function saveHubTab(tab: HubTab): void {
 function loadSavedFootballMode(): FootballModeId {
   try {
     const raw = localStorage.getItem(FOOTBALL_MODE_KEY)
-    if (raw === 'freekicks' || raw === 'goalkeeper' || raw === 'penalties' || raw === 'volley' || raw === 'juggling') {
+    if (
+      raw === 'freekicks' ||
+      raw === 'goalkeeper' ||
+      raw === 'penalties' ||
+      raw === 'button_soccer' ||
+      raw === 'score_hero'
+    ) {
       return raw
     }
   } catch {

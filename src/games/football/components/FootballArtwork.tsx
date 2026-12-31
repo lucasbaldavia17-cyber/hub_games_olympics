@@ -88,77 +88,91 @@ export function FootballArtwork({ mode }: FootballArtworkProps) {
     )
   }
 
-  if (mode === 'volley') {
+  if (mode === 'button_soccer') {
     return (
       <svg viewBox="0 0 280 120" className="oh-art-svg">
         <defs>
-          <linearGradient id="fb-vol-bg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#1e1b4b" />
-            <stop offset="52%" stopColor="#b45309" />
+          <linearGradient id="fb-bs-bg" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#14532d" />
+            <stop offset="50%" stopColor="#166534" />
             <stop offset="100%" stopColor="#14532d" />
           </linearGradient>
         </defs>
-        <rect width="280" height="120" fill="url(#fb-vol-bg)" />
-        {/* Gol distante */}
-        <path d="M90 78 L96 34 L242 34 L248 78" fill="none" stroke="rgba(248,250,252,0.78)" strokeWidth="4" />
-        {/* Cruzamento em arco vindo da esquerda */}
-        <path d="M12 88 Q68 8 134 42" fill="none" stroke="#fde047" strokeWidth="3.5" strokeDasharray="6 5" />
-        {/* Anel de timing dourado ao redor da bola */}
-        <circle cx="134" cy="42" r="21" fill="none" stroke="#facc15" strokeWidth="3" opacity="0.85" />
-        <circle cx="134" cy="42" r="14" fill="none" stroke="#4ade80" strokeWidth="2" opacity="0.7" />
-        {/* Bola */}
-        <circle cx="134" cy="42" r="8.5" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.8" />
-        <polygon points="134,37 138,40 136,45 132,45 130,40" fill="#0f172a" />
-        {/* Silhueta de bicicleta */}
-        <g transform="translate(122,74) rotate(-52)">
-          <circle cx="0" cy="-18" r="6.5" fill="#e0b08a" />
-          <rect x="-8" y="-11" width="16" height="22" rx="5" fill="#2563eb" />
-          <line x1="-4" y1="10" x2="-12" y2="28" stroke="#f8fafc" strokeWidth="5" strokeLinecap="round" />
-          <line x1="5" y1="10" x2="18" y2="-16" stroke="#f8fafc" strokeWidth="5" strokeLinecap="round" />
-          <line x1="6" y1="-6" x2="22" y2="8" stroke="#e0b08a" strokeWidth="4" strokeLinecap="round" />
+        <rect width="280" height="120" fill="url(#fb-bs-bg)" />
+        {/* Faixas verticais do gramado */}
+        {[40, 120, 200].map((x) => (
+          <rect key={x} x={x} y="0" width="40" height="120" fill="rgba(255,255,255,0.05)" />
+        ))}
+        {/* Linhas de mesa */}
+        <rect x="14" y="10" width="252" height="100" rx="10" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="2.5" />
+        <line x1="140" y1="10" x2="140" y2="110" stroke="rgba(255,255,255,0.55)" strokeWidth="2" />
+        <circle cx="140" cy="60" r="22" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="2" />
+        {/* Traves esquerda/direita */}
+        <rect x="4" y="38" width="12" height="44" rx="2" fill="rgba(255,255,255,0.16)" stroke="#f8fafc" strokeWidth="2" />
+        <rect x="264" y="38" width="12" height="44" rx="2" fill="rgba(255,255,255,0.16)" stroke="#f8fafc" strokeWidth="2" />
+        {/* Vetor estilingue de mira */}
+        <line x1="58" y1="74" x2="132" y2="62" stroke="#fde047" strokeWidth="3.5" strokeDasharray="6 4" strokeLinecap="round" />
+        <circle cx="94" cy="68" r="18" fill="none" stroke="rgba(250,204,21,0.5)" strokeWidth="2" />
+        {/* Botões do jogador (esquerdo) */}
+        <g transform="translate(94,68)">
+          <circle r="13" fill="#0f172a" opacity="0.35" cy="3" />
+          <circle r="13" fill="#facc15" stroke="#ffffff" strokeWidth="2.5" />
+          <circle r="8.5" fill="none" stroke="#15803d" strokeWidth="2" />
+          <text y="3.5" textAnchor="middle" fill="#0f172a" fontSize="9" fontWeight="900" fontFamily="Chakra Petch, sans-serif">10</text>
         </g>
-        {/* Faísca de impacto */}
-        <path d="M150 28 L156 20 M156 36 L166 34 M148 48 L158 52" stroke="#fef08a" strokeWidth="2.4" strokeLinecap="round" />
+        <g transform="translate(54,36)">
+          <circle r="11" fill="#facc15" stroke="#ffffff" strokeWidth="2" />
+          <text y="3.5" textAnchor="middle" fill="#0f172a" fontSize="8" fontWeight="900" fontFamily="Chakra Petch, sans-serif">9</text>
+        </g>
+        {/* Botões rivais (direito) */}
+        <g transform="translate(194,54)">
+          <circle r="13" fill="#0f172a" opacity="0.35" cy="3" />
+          <circle r="13" fill="#ef4444" stroke="#ffffff" strokeWidth="2.5" />
+          <text y="3.5" textAnchor="middle" fill="#ffffff" fontSize="9" fontWeight="900" fontFamily="Chakra Petch, sans-serif">4</text>
+        </g>
+        <g transform="translate(228,84)">
+          <circle r="11" fill="#ef4444" stroke="#ffffff" strokeWidth="2" />
+          <text y="3.5" textAnchor="middle" fill="#ffffff" fontSize="8" fontWeight="900" fontFamily="Chakra Petch, sans-serif">5</text>
+        </g>
+        {/* Bola central */}
+        <circle cx="140" cy="60" r="9" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.8" />
+        <polygon points="140,55 144.5,58.5 142.8,64 137.2,64 135.5,58.5" fill="#0f172a" />
       </svg>
     )
   }
 
-  if (mode === 'juggling') {
+  if (mode === 'score_hero') {
     return (
       <svg viewBox="0 0 280 120" className="oh-art-svg">
         <defs>
-          <linearGradient id="fb-jug-bg" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id="fb-sh-bg" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#0f172a" />
-            <stop offset="60%" stopColor="#0e7490" />
-            <stop offset="100%" stopColor="#14532d" />
+            <stop offset="30%" stopColor="#14532d" />
+            <stop offset="100%" stopColor="#166534" />
           </linearGradient>
         </defs>
-        <rect width="280" height="120" fill="url(#fb-jug-bg)" />
-        {/* Faixa de gramado */}
-        <rect x="0" y="96" width="280" height="24" fill="#15803d" />
-        {/* Aro dourado flutuante */}
-        <ellipse cx="204" cy="40" rx="22" ry="12" fill="none" stroke="#fde047" strokeWidth="5" />
-        <ellipse cx="204" cy="40" rx="22" ry="12" fill="none" stroke="#fff" strokeWidth="1.5" opacity="0.6" />
-        {/* Rastro de fogo/combo */}
-        <path d="M98 86 Q118 42 138 38 Q168 32 198 40" fill="none" stroke="#fb923c" strokeWidth="4" strokeDasharray="5 4" opacity="0.85" />
-        {/* Ondas de toque */}
-        <circle cx="136" cy="40" r="19" fill="none" stroke="#38bdf8" strokeWidth="2" opacity="0.7" />
-        <circle cx="136" cy="40" r="27" fill="none" stroke="#38bdf8" strokeWidth="1.4" opacity="0.4" />
-        {/* Bola 3D */}
-        <circle cx="136" cy="40" r="12" fill="#f8fafc" stroke="#0f172a" strokeWidth="2" />
-        <polygon points="136,33 142,37 140,44 132,44 130,37" fill="#0f172a" />
-        {/* Jogador embaixo */}
-        <g transform="translate(110,94)">
-          <circle cx="0" cy="-34" r="6.5" fill="#e0b08a" />
-          <rect x="-8" y="-27" width="16" height="18" rx="5" fill="#22c55e" />
-          <line x1="-4" y1="-9" x2="-6" y2="2" stroke="#f8fafc" strokeWidth="4.5" strokeLinecap="round" />
-          <line x1="4" y1="-9" x2="14" y2="-16" stroke="#f8fafc" strokeWidth="4.5" strokeLinecap="round" />
+        <rect width="280" height="120" fill="url(#fb-sh-bg)" />
+        {/* Gol no topo */}
+        <path d="M98 32 L98 10 L182 10 L182 32" fill="rgba(255,255,255,0.08)" stroke="#f8fafc" strokeWidth="3.5" />
+        {/* Grande área */}
+        <rect x="46" y="32" width="188" height="62" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="2" />
+        {/* Seta de corrida do atacante */}
+        <path d="M188 76 L176 48" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 3" />
+        {/* Curva desenhada (Score! Hero!) */}
+        <path d="M64 94 Q124 84 182 62 Q196 34 156 19" fill="none" stroke="#fde047" strokeWidth="4" strokeLinecap="round" />
+        <polygon points="150,17 160,14 158,24" fill="#fde047" />
+        {/* Defensores vermelhos */}
+        <circle cx="118" cy="54" r="8" fill="#dc2626" stroke="#fff" strokeWidth="1.5" />
+        <circle cx="152" cy="48" r="8" fill="#dc2626" stroke="#fff" strokeWidth="1.5" />
+        {/* Jogador inicial e companheiro */}
+        <circle cx="64" cy="94" r="9" fill="#38bdf8" stroke="#fde047" strokeWidth="2.5" />
+        <circle cx="182" cy="62" r="8.5" fill="#38bdf8" stroke="#fff" strokeWidth="2" />
+        {/* Bola */}
+        <circle cx="64" cy="94" r="4.5" fill="#f8fafc" />
+        {/* 3 Estrelas */}
+        <g transform="translate(216,18)" fill="#fde047">
+          <text fontSize="14" fontWeight="900">★★★</text>
         </g>
-        {/* Badge x5 */}
-        <rect x="26" y="18" width="44" height="22" rx="11" fill="rgba(15,23,42,0.8)" stroke="#facc15" strokeWidth="2" />
-        <text x="48" y="33" textAnchor="middle" fill="#fde047" fontSize="12" fontWeight="800" fontFamily="Chakra Petch, sans-serif">
-          ×5
-        </text>
       </svg>
     )
   }

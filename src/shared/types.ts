@@ -2,7 +2,7 @@ export type SportId = 'football' | 'fencing' | 'javelin' | 'triple_jump'
 
 export type HubTab = 'olympic' | 'football'
 
-export type FootballModeId = 'freekicks' | 'goalkeeper' | 'penalties' | 'volley' | 'juggling'
+export type FootballModeId = 'freekicks' | 'goalkeeper' | 'penalties' | 'button_soccer' | 'score_hero'
 
 export type SportCategory = 'all' | 'field' | 'team'
 

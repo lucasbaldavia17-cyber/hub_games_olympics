@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ButtonSoccerMode } from './components/ButtonSoccerMode'
 import { GameCanvas } from './components/GameCanvas'
 import { GoalkeeperMode } from './components/GoalkeeperMode'
 import { HudOverlay } from './components/HudOverlay'
-import { KeepieUppieMode } from './components/KeepieUppieMode'
 import { PenaltyShootoutMode } from './components/PenaltyShootoutMode'
-import { VolleyChallengeMode } from './components/VolleyChallengeMode'
+import { ScoreHeroMode } from './components/ScoreHeroMode'
 import type { GameEngine } from './game/engine'
 import type { ControlMode, GameMode, GameSnapshot, KickType, PracticeSettings } from './game/types'
 import type { Country, FootballModeId, MedalType } from '../../shared/types'
@@ -137,9 +137,9 @@ export function FootballGame({
     )
   }
 
-  if (mode === 'volley') {
+  if (mode === 'button_soccer') {
     return (
-      <VolleyChallengeMode
+      <ButtonSoccerMode
         country={country}
         muted={muted}
         onToggleMute={onToggleMute}
@@ -149,9 +149,9 @@ export function FootballGame({
     )
   }
 
-  if (mode === 'juggling') {
+  if (mode === 'score_hero') {
     return (
-      <KeepieUppieMode
+      <ScoreHeroMode
         country={country}
         muted={muted}
         onToggleMute={onToggleMute}
