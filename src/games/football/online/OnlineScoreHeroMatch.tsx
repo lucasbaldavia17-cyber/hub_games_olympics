@@ -4,6 +4,7 @@ import { soundEngine } from '../game/audio'
 import { drawOlympicSoccerBall } from '../game/ballRenderer'
 import { drawAthleticGoalkeeper, drawAthleticPlayer } from '../game/playerRenderer'
 import {
+  evaluateGoalBeauty,
   FIELD_H,
   FIELD_W,
   sampleDrawnCurve,
@@ -42,6 +43,8 @@ interface OnlineScoreHeroMatchProps {
     attempts: number
     touches: number
     stars: number
+    beautyScore?: number
+    beautyTag?: string
   }) => void
   onRematch: (returnToLobby: boolean) => void
   onLeave: () => void
@@ -92,6 +95,7 @@ export function OnlineScoreHeroMatch({
   const [failMsg, setFailMsg] = useState('')
   const [attempts, setAttempts] = useState(1)
   const [touches, setTouches] = useState(0)
+  const [myGoalInfo, setMyGoalInfo] = useState<{ tag: string; beautyScore: number } | null>(null)
 
   const matchRef = useRef(match)
   const onProgressRef = useRef(onProgress)
@@ -161,6 +165,7 @@ export function OnlineScoreHeroMatch({
     setAttempts(st.attempts)
     setTouches(0)
     setFailMsg('')
+    setMyGoalInfo(null)
     setLocalPhase('aiming')
 
     const m = matchRef.current
@@ -382,8 +387,15 @@ export function OnlineScoreHeroMatch({
             if (corner || st.attempts === 1) stars = 2
             if (st.touches <= lvl.parTouches && (corner || st.attempts <= 2)) stars = 3
             st.playedTrails.push([...st.flightPath])
+            const beauty = evaluateGoalBeauty(
+              st.playedTrails,
+              st.ballX,
+              st.attempts,
+              lvl.teammates.length
+            )
+            setMyGoalInfo({ tag: beauty.beautyTag, beautyScore: beauty.beautyScore })
             soundEngine.playNetSwish()
-            soundEngine.playGoalCheer(stars === 3)
+            soundEngine.playGoalCheer(stars === 3 || beauty.beautyScore >= 90)
             spawnConfetti2D(st.particles, tf.ox + st.ballX * tf.scale, tf.oy + st.ballY * tf.scale, 44)
             st.shake = 9
             st.localPhase = 'done'
@@ -398,6 +410,8 @@ export function OnlineScoreHeroMatch({
                 attempts: st.attempts,
                 touches: st.touches,
                 stars,
+                beautyScore: beauty.beautyScore,
+                beautyTag: beauty.beautyTag,
               })
             }
           }
@@ -681,7 +695,11 @@ export function OnlineScoreHeroMatch({
               <span>{getCountryByCode(p.countryCode).flag}</span>
               <strong>{p.name}</strong>
               {p.status === 'scored' ? (
-                <span className="ok">✅ {'★'.repeat(p.stars)} +{p.stagePoints}</span>
+                <span className="ok">
+                  ✅ {'★'.repeat(p.stars)} +{p.stagePoints}
+                  {p.speedBonus > 0 ? ' ⚡' : ''}
+                  {p.beautyScore >= 70 ? ' 🎨' : ''}
+                </span>
               ) : p.status === 'skipped' ? (
                 <span className="skip">Pulou</span>
               ) : (
@@ -695,7 +713,7 @@ export function OnlineScoreHeroMatch({
       {match.phase === 'playing_stage' && localPhase !== 'done' && (
         <div className="on-sh-bottom-bar">
           <div className="oh-float-tip oh-glass" style={{ position: 'static', fontSize: 12 }}>
-            {level.title} • Par {level.parTouches} toq. • T{attempts} ({touches})
+            {level.title} • T{attempts} ({touches}/{level.parTouches}) • ⚡1º + 🎨 Beleza!
           </div>
           <div style={{ display: 'flex', gap: 6, pointerEvents: 'auto' }}>
             <button className="oh-btn-ghost oh-glass" onClick={() => resetAttempt(true)} style={{ padding: '6px 10px', fontSize: 12 }}>
@@ -721,43 +739,67 @@ export function OnlineScoreHeroMatch({
       {match.phase === 'playing_stage' && localPhase === 'done' && (
         <div className="oh-center-banner oh-glass">
           <div className="oh-res-big good">FASE CONCLUÍDA!</div>
+          {myGoalInfo && (
+            <div style={{ fontSize: 14, color: '#fde047', fontWeight: 800 }}>
+              🎨 {myGoalInfo.tag} • +{myGoalInfo.beautyScore} pts beleza
+            </div>
+          )}
           <p className="oh-res-note">Aguardando os outros jogadores terminarem a fase...</p>
         </div>
       )}
 
-      {match.phase === 'stage_result' && (shStageSummary ?? match.lastStageSummary) && (
-        <div className="oh-center-banner oh-glass">
-          <div className="oh-res-big good">FIM DA FASE {match.stageIndex + 1}</div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%', maxWidth: 320 }}>
-            {(shStageSummary ?? match.lastStageSummary)!.results.map((r) => (
-              <div
-                key={r.playerId}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  padding: '6px 10px',
-                  borderRadius: 10,
-                  background: 'rgba(15,23,42,0.7)',
-                  fontSize: 13,
-                }}
-              >
-                <span>
-                  {getCountryByCode(r.countryCode).flag} {r.name}{' '}
-                  {(shStageSummary ?? match.lastStageSummary)!.firstScorerId === r.playerId && (
-                    <strong style={{ color: '#fde047' }}>⚡1º</strong>
+      {match.phase === 'stage_result' && (shStageSummary ?? match.lastStageSummary) && (() => {
+        const summary = (shStageSummary ?? match.lastStageSummary)!
+        return (
+          <div className="oh-center-banner oh-glass">
+            <div className="oh-res-big good">FIM DA FASE {match.stageIndex + 1}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 370 }}>
+              {summary.results.map((r) => (
+                <div
+                  key={r.playerId}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 3,
+                    padding: '8px 11px',
+                    borderRadius: 11,
+                    background: 'rgba(15,23,42,0.78)',
+                    border:
+                      summary.bestGoalPlayerId === r.playerId
+                        ? '1px solid rgba(56, 189, 248, 0.55)'
+                        : '1px solid rgba(255,255,255,0.08)',
+                    fontSize: 13,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                      {getCountryByCode(r.countryCode).flag} <strong>{r.name}</strong>
+                      {summary.firstScorerId === r.playerId && (
+                        <strong style={{ color: '#fde047', fontSize: 11 }}>⚡1º (+{r.speedBonus})</strong>
+                      )}
+                      {summary.bestGoalPlayerId === r.playerId && (
+                        <strong style={{ color: '#38bdf8', fontSize: 11 }}>🎨 +Bonito (+{r.bestGoalBonus})</strong>
+                      )}
+                    </span>
+                    <strong style={{ color: r.status === 'scored' ? '#4ade80' : '#94a3b8' }}>
+                      {r.status === 'scored' ? `${'★'.repeat(r.stars)} +${r.stagePoints}` : '0 pts'}
+                    </strong>
+                  </div>
+                  {r.status === 'scored' && (
+                    <div style={{ fontSize: 11.5, color: '#cbd5e1', display: 'flex', justifyContent: 'space-between' }}>
+                      <span>{r.beautyTag || 'Gol'}</span>
+                      <span style={{ color: '#7dd3fc' }}>Beleza +{r.beautyScore}</span>
+                    </div>
                   )}
-                </span>
-                <strong style={{ color: r.status === 'scored' ? '#4ade80' : '#94a3b8' }}>
-                  {r.status === 'scored' ? `${'★'.repeat(r.stars)} +${r.stagePoints}` : '0 pts'}
-                </strong>
-              </div>
-            ))}
+                </div>
+              ))}
+            </div>
+            <p className="oh-res-note" style={{ marginTop: 6 }}>
+              {match.stageIndex + 1 >= match.totalStages ? 'Calculando pódio final...' : 'Próxima fase em instantes...'}
+            </p>
           </div>
-          <p className="oh-res-note" style={{ marginTop: 6 }}>
-            {match.stageIndex + 1 >= match.totalStages ? 'Calculando pódio final...' : 'Próxima fase em instantes...'}
-          </p>
-        </div>
-      )}
+        )
+      })()}
 
       {match.phase === 'finished' && (
         <div className="oh-center-banner oh-glass on-podium">

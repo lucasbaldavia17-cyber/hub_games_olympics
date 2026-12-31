@@ -296,6 +296,10 @@ export interface ScoreHeroPlayerProgress {
   attempts: number
   touches: number
   stars: number
+  speedBonus: number
+  beautyScore: number
+  beautyTag: string
+  bestGoalBonus: number
   stagePoints: number
   finishedAt: number | null
 }
@@ -307,6 +311,9 @@ export interface ScoreHeroStageSummary {
   teamBPoints: number
   firstScorerId: string | null
   firstScorerTeam: TeamId | null
+  bestGoalPlayerId: string | null
+  bestGoalTeam: TeamId | null
+  bestGoalTag: string | null
   results: ScoreHeroPlayerProgress[]
 }
 
@@ -469,7 +476,7 @@ export const ONLINE_FOOTBALL_MODES: OnlineFootballModeMeta[] = [
     icon: '⭐',
     accent: '#22d3ee',
     badge: 'NOVO',
-    description: 'Duelo tático ao vivo! Mesmas fases, bônus para quem marcar primeiro!',
+    description: 'Duelo tático ao vivo! Velocidade + Beleza do Gol (tabelas, curva e gaveta)!',
     roundsLabel: 'Fases no duelo',
     roundsUnit: 'fases',
     allowedRounds: [3, 5, 7],

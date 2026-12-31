@@ -269,3 +269,101 @@ export function sampleDrawnCurve(rawPoints: Vec2[], samples = 36): Vec2[] {
 
   return cur
 }
+
+export interface GoalBeautyResult {
+  beautyScore: number
+  beautyTag: string
+  passes: number
+  maxCurve: number
+  isCorner: boolean
+  isLongShot: boolean
+}
+
+function measurePathCurviness(path: Vec2[]): number {
+  if (path.length < 3) return 0
+  const a = path[0]
+  const b = path[path.length - 1]
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const chord = Math.hypot(dx, dy)
+  if (chord < 20) return 0
+
+  let maxDev = 0
+  for (let i = 1; i < path.length - 1; i++) {
+    const p = path[i]
+    const dist = Math.abs(dy * p.x - dx * p.y + b.x * a.y - b.y * a.x) / chord
+    if (dist > maxDev) maxDev = dist
+  }
+  return maxDev / chord
+}
+
+/**
+ * Avalia a beleza e elaboração do gol combinando:
+ * passes/tabelas, curva desenhada, precisão na gaveta, chute de fora da área e gol de primeira.
+ */
+export function evaluateGoalBeauty(
+  trails: Vec2[][],
+  goalBallX: number,
+  attempts: number,
+  availableTeammates: number
+): GoalBeautyResult {
+  const passes = Math.max(0, trails.length - 1)
+  let pts = 0
+
+  // 1. Elaboração por passes/tabelas
+  if (passes === 1) pts += 30
+  else if (passes === 2) pts += 65
+  else if (passes >= 3) pts += 100
+
+  const isTikiTaka = availableTeammates >= 2 && passes >= availableTeammates
+  if (isTikiTaka) pts += 20
+
+  // 2. Curva real desenhada nos passes e na finalização
+  const shotTrail = trails.length > 0 ? trails[trails.length - 1] : []
+  const shotCurve = measurePathCurviness(shotTrail)
+  let maxPassCurve = 0
+  for (let i = 0; i < trails.length - 1; i++) {
+    const c = measurePathCurviness(trails[i])
+    if (c > maxPassCurve) maxPassCurve = c
+  }
+  const maxCurve = Math.max(shotCurve, maxPassCurve)
+  const curvePts = Math.min(55, Math.round(shotCurve * 150 + maxPassCurve * 65))
+  pts += curvePts
+
+  // 3. Precisão na gaveta / canto
+  const centerGoalX = SH_GOAL_LEFT + SH_GOAL_W * 0.5
+  const edgeRatio = Math.abs(goalBallX - centerGoalX) / (SH_GOAL_W * 0.5)
+  const isTopCorner = edgeRatio >= 0.72
+  const isCorner = edgeRatio >= 0.48
+  if (isTopCorner) pts += 45
+  else if (isCorner) pts += 22
+
+  // 4. Chute de fora da área (y > SH_GOAL_Y + 240)
+  const shotStartY = shotTrail.length > 0 ? shotTrail[0].y : 0
+  const isLongShot = shotTrail.length > 0 && shotStartY > SH_GOAL_Y + 240
+  if (isLongShot) pts += 35
+
+  // 5. De primeira
+  if (attempts === 1) pts += 25
+
+  const beautyScore = Math.max(0, Math.min(180, Math.round(pts)))
+
+  let beautyTag = 'Gol Direto'
+  if (isTikiTaka && isTopCorner) beautyTag = 'Tiki-Taka na Gaveta'
+  else if (shotCurve >= 0.16 && isTopCorner) beautyTag = 'Curva na Gaveta'
+  else if (isLongShot) beautyTag = 'Golaço de Longe'
+  else if (passes >= 2) beautyTag = 'Tabela Olímpica'
+  else if (shotCurve >= 0.14 || maxPassCurve >= 0.16) beautyTag = 'Efeito Maestro'
+  else if (isTopCorner) beautyTag = 'Na Gaveta'
+  else if (passes === 1) beautyTag = 'Jogada Trabalhada'
+  else if (attempts === 1) beautyTag = 'De Primeira'
+
+  return {
+    beautyScore,
+    beautyTag,
+    passes,
+    maxCurve,
+    isCorner,
+    isLongShot,
+  }
+}

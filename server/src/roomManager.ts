@@ -627,7 +627,15 @@ export class RoomManager {
 
     socket.on(
       'sh:stage_complete',
-      (payload: { stageIndex?: number; scored?: boolean; attempts?: number; touches?: number; stars?: number }) => {
+      (payload: {
+        stageIndex?: number
+        scored?: boolean
+        attempts?: number
+        touches?: number
+        stars?: number
+        beautyScore?: number
+        beautyTag?: string
+      }) => {
         const ctx = this.getSession(socket)
         if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'score_hero') return
         this.scoreHero.handleStageComplete(ctx.room, ctx.playerId, payload)

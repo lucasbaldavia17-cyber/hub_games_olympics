@@ -607,7 +607,15 @@ export function OnlineArena({
   }, [])
 
   const handleShStageComplete = useCallback(
-    (payload: { stageIndex: number; scored: boolean; attempts: number; touches: number; stars: number }) => {
+    (payload: {
+      stageIndex: number
+      scored: boolean
+      attempts: number
+      touches: number
+      stars: number
+      beautyScore?: number
+      beautyTag?: string
+    }) => {
       getMultiplayerSocket().emit('sh:stage_complete', payload)
     },
     []

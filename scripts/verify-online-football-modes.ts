@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { io, type Socket } from 'socket.io-client'
 import { createKickoffBoard, simulateShotToCompletion } from '../server/src/sports/buttonSoccerSim.ts'
+import { evaluateGoalBeauty } from '../src/games/football/game/scoreHeroLevels.ts'
 
 const SERVER_URL = 'http://localhost:3001'
 
@@ -104,6 +105,33 @@ async function run() {
     console.log(`✓ [UNIT] Simulação servidor Futebol de Botão detectou GOL do Time A em ${sim.durationMs}ms`)
   }
 
+  // 0.1 Teste unitário de beleza do gol (Jogada de Mestre)
+  {
+    const straightGoal = evaluateGoalBeauty(
+      [[{ x: 270, y: 200 }, { x: 270, y: 64 }]],
+      270,
+      2,
+      2
+    )
+    const masterclassGoal = evaluateGoalBeauty(
+      [
+        [{ x: 130, y: 600 }, { x: 250, y: 500 }, { x: 380, y: 420 }],
+        [{ x: 380, y: 420 }, { x: 310, y: 310 }, { x: 210, y: 260 }],
+        [{ x: 210, y: 260 }, { x: 290, y: 150 }, { x: 200, y: 64 }],
+      ],
+      200,
+      1,
+      2
+    )
+    assert.ok(
+      masterclassGoal.beautyScore > straightGoal.beautyScore + 90,
+      `Jogada elaborada (${masterclassGoal.beautyScore}) deveria pontuar muito acima do chute reto (${straightGoal.beautyScore})`
+    )
+    console.log(
+      `✓ [UNIT] Beleza do Gol: simples=${straightGoal.beautyScore} (${straightGoal.beautyTag}) vs elaborada=${masterclassGoal.beautyScore} (${masterclassGoal.beautyTag})`
+    )
+  }
+
   const a = await connectClient('A')
   const b = await connectClient('B')
   const idA = `test-a-${Date.now()}`
@@ -203,13 +231,34 @@ async function run() {
       assert.equal(prog.player.touches, 1)
 
       const summaryP = waitForEvent(a, 'sh:stage_result')
-      a.emit('sh:stage_complete', { stageIndex: 0, scored: true, attempts: 1, touches: 2, stars: 3 })
-      b.emit('sh:stage_complete', { stageIndex: 0, scored: true, attempts: 2, touches: 3, stars: 2 })
+      // A marca primeiro, mas gol simples (beleza 20 -> ganha bônus velocidade +70)
+      a.emit('sh:stage_complete', {
+        stageIndex: 0,
+        scored: true,
+        attempts: 2,
+        touches: 2,
+        stars: 2,
+        beautyScore: 20,
+        beautyTag: 'Gol Direto',
+      })
+      // B marca depois, mas jogada elaborada (beleza 155 -> ganha prêmio Gol Mais Bonito +40!)
+      b.emit('sh:stage_complete', {
+        stageIndex: 0,
+        scored: true,
+        attempts: 1,
+        touches: 3,
+        stars: 3,
+        beautyScore: 155,
+        beautyTag: 'Tiki-Taka na Gaveta',
+      })
       const summary = await summaryP
-      assert.equal(summary.firstScorerId, idA, 'A marcou primeiro e deveria receber bônus')
-      assert.equal(summary.teamAPoints, 100 + 3 * 50 + 60) // 310
-      assert.equal(summary.teamBPoints, 100 + 2 * 50) // 200
-      console.log(`✓ [E2E] Jogada de Mestre Online: progresso ao vivo -> 1º a marcar (+60) -> resumo (${summary.teamAPoints}×${summary.teamBPoints})!`)
+      assert.equal(summary.firstScorerId, idA, 'A marcou primeiro e deveria receber bônus de velocidade')
+      assert.equal(summary.bestGoalPlayerId, idB, 'B fez o gol mais bonito e deveria receber o prêmio')
+      assert.equal(summary.teamAPoints, 100 + 2 * 40 + 70 + 20) // 270
+      assert.equal(summary.teamBPoints, 100 + 3 * 40 + 0 + 155 + 40) // 415
+      console.log(
+        `✓ [E2E] Jogada de Mestre Online (Velocidade + Beleza): A(1º)=${summary.teamAPoints} vs B(🎨 ${summary.bestGoalTag})=${summary.teamBPoints}!`
+      )
     }
 
     // 4. Smoke test: Faltas & Goleiro tradicional intacto

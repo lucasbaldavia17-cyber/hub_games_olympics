@@ -56,6 +56,10 @@ function buildEmptyProgress(room: InternalRoom): Record<string, ScoreHeroPlayerP
       attempts: 1,
       touches: 0,
       stars: 0,
+      speedBonus: 0,
+      beautyScore: 0,
+      beautyTag: '',
+      bestGoalBonus: 0,
       stagePoints: 0,
       finishedAt: null,
     }
@@ -162,7 +166,15 @@ export class ScoreHeroMatchController {
   public handleStageComplete(
     room: InternalRoom,
     playerId: string,
-    payload: { stageIndex?: number; scored?: boolean; attempts?: number; touches?: number; stars?: number }
+    payload: {
+      stageIndex?: number
+      scored?: boolean
+      attempts?: number
+      touches?: number
+      stars?: number
+      beautyScore?: number
+      beautyTag?: string
+    }
   ): void {
     const match = room.scoreHeroMatch
     if (!match || match.phase !== 'playing_stage') return
@@ -180,11 +192,17 @@ export class ScoreHeroMatchController {
         (p) => p.playerId !== playerId && p.status === 'scored'
       )
       const stars = clamp(Math.round(Number(payload?.stars) || 1), 1, 3)
-      const firstBonus = alreadyScoredSomeone ? 0 : 60
-      const pts = 100 + stars * 50 + firstBonus
+      const speedBonus = alreadyScoredSomeone ? 0 : 70
+      const beautyScore = clamp(Math.round(Number(payload?.beautyScore) || 0), 0, 180)
+      const beautyTag = String(payload?.beautyTag || 'Gol').trim().slice(0, 28) || 'Gol'
+      const pts = 100 + stars * 40 + speedBonus + beautyScore
 
       prog.status = 'scored'
       prog.stars = stars
+      prog.speedBonus = speedBonus
+      prog.beautyScore = beautyScore
+      prog.beautyTag = beautyTag
+      prog.bestGoalBonus = 0
       prog.stagePoints = pts
 
       if (prog.team === 'A') {
@@ -197,6 +215,10 @@ export class ScoreHeroMatchController {
     } else {
       prog.status = 'skipped'
       prog.stars = 0
+      prog.speedBonus = 0
+      prog.beautyScore = 0
+      prog.beautyTag = ''
+      prog.bestGoalBonus = 0
       prog.stagePoints = 0
     }
 
@@ -229,6 +251,31 @@ export class ScoreHeroMatchController {
       .sort((a, b) => (a.finishedAt ?? 0) - (b.finishedAt ?? 0))
 
     const first = scoredList[0] ?? null
+
+    // Prêmio de Gol Mais Bonito da Fase (+40 pts)
+    let bestGoalPlayer: ScoreHeroPlayerProgress | null = null
+    if (scoredList.length >= 2) {
+      const byBeauty = [...scoredList].sort((a, b) => b.beautyScore - a.beautyScore)
+      if (byBeauty[0].beautyScore >= 40 && byBeauty[0].beautyScore > byBeauty[1].beautyScore) {
+        bestGoalPlayer = byBeauty[0]
+      }
+    } else if (scoredList.length === 1 && scoredList[0].beautyScore >= 50) {
+      bestGoalPlayer = scoredList[0]
+    }
+
+    if (bestGoalPlayer) {
+      const bonus = 40
+      bestGoalPlayer.bestGoalBonus = bonus
+      bestGoalPlayer.stagePoints += bonus
+      const orig = match.progress[bestGoalPlayer.playerId]
+      if (orig) {
+        orig.bestGoalBonus = bonus
+        orig.stagePoints += bonus
+      }
+      if (bestGoalPlayer.team === 'A') match.scoreA += bonus
+      else match.scoreB += bonus
+    }
+
     const teamAPoints = results.filter((r) => r.team === 'A').reduce((s, p) => s + p.stagePoints, 0)
     const teamBPoints = results.filter((r) => r.team === 'B').reduce((s, p) => s + p.stagePoints, 0)
 
@@ -239,6 +286,9 @@ export class ScoreHeroMatchController {
       teamBPoints,
       firstScorerId: first?.playerId ?? null,
       firstScorerTeam: first?.team ?? null,
+      bestGoalPlayerId: bestGoalPlayer?.playerId ?? null,
+      bestGoalTeam: bestGoalPlayer?.team ?? null,
+      bestGoalTag: bestGoalPlayer?.beautyTag ?? null,
       results,
     }
 

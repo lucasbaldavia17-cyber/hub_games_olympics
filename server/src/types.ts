@@ -298,6 +298,10 @@ export interface ScoreHeroPlayerProgress {
   attempts: number
   touches: number
   stars: number
+  speedBonus: number
+  beautyScore: number
+  beautyTag: string
+  bestGoalBonus: number
   stagePoints: number
   finishedAt: number | null
 }
@@ -309,6 +313,9 @@ export interface ScoreHeroStageSummary {
   teamBPoints: number
   firstScorerId: string | null
   firstScorerTeam: TeamId | null
+  bestGoalPlayerId: string | null
+  bestGoalTeam: TeamId | null
+  bestGoalTag: string | null
   results: ScoreHeroPlayerProgress[]
 }
 
