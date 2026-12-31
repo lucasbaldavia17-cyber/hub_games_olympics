@@ -415,23 +415,19 @@ export function computeLaunchParams(
 }
 
 /**
- * Fator de efeito lateral (curva Magnus) por terço do trajeto:
- * - 1º terço (0% -> 30%): 0 (bola segue reta para onde foi apontada)
- * - 2º terço (30% -> 68%): 100% da aceleração de curva, com pico logo a partir de 33%
- * - 3º terço (68% -> 100%): 0 (segue o arco já curvado até o gol, sem chicote tardio)
+ * Fator de efeito lateral (curva Magnus) com perfil de sino contínuo C¹ (sem "tranco"):
+ * - 0% -> 18%: 0 (saída reta para onde foi apontada)
+ * - 18% -> 82%: sino assimétrico sin² com pico em ~45% (coração do 2º terço)
+ * - 82% -> 100%: 0 (segue suavemente o arco formado até o gol)
  */
 export function getLateralCurveFactor(startZ: number, currentZ: number): number {
   const totalZ = Math.max(4, startZ)
   const progress = Math.max(0, Math.min(1, (totalZ - currentZ) / totalZ))
-  if (progress <= 0.30 || progress >= 0.68) return 0
-  // Subida rápida entre 30% e 34% para a curva já atuar com força a partir de 33%
-  const onset = Math.min(1, (progress - 0.30) / 0.04)
-  const smoothOnset = onset * onset * (3 - 2 * onset)
-  // 100% da força de curva concentrada no 2º terço (30% -> 68%), zerando suavemente
-  // antes do último terço para que a bola apenas siga o arco já formado até o gol
-  const u = (progress - 0.30) / 0.38
-  const decay = (1 - u) * (1 - u)
-  return smoothOnset * decay * 7.0
+  if (progress <= 0.18 || progress >= 0.82) return 0
+  // Sino C¹ contínuo (sin²): entrada e saída completamente graduais, sem "tranco"
+  const u = (progress - 0.18) / 0.64
+  const bell = Math.sin(Math.PI * u)
+  return bell * bell * (1.35 - 0.65 * u) * 2.55
 }
 
 function getMagnusAccel(ball: BallState): Vec3 {
