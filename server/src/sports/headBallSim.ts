@@ -50,15 +50,27 @@ export function stepHeadBallServer(
         if (inp.jump && onGround) p.vy = HB_JUMP_VEL
         if (inp.kick && p.kickTimer <= 0) {
           p.kickTimer = 0.24
-          const footX = p.x + p.facing * 26
-          const footY = p.y + 18
-          if (Math.hypot(ball.x - footX, ball.y - footY) < HB_HEAD_R + HB_BALL_R + 24) {
+        }
+        // Janela ativa de chute (0.13s) — acerta chão, voleio e bolas ligeiramente à frente!
+        if (p.kickTimer > 0.11) {
+          const footX = p.x + p.facing * 36
+          const footY = p.y + 4
+          const hitFront =
+            Math.hypot((ball.x - footX) * 0.82, (ball.y - footY) * 0.92) <
+            HB_HEAD_R + HB_BALL_R + 40
+          const hitBody =
+            Math.hypot(ball.x - p.x, ball.y - p.y) < HB_HEAD_R + HB_BALL_R + 28
+          if (hitFront || hitBody) {
             const fire = p.fireReady
-            const mult = fire ? 1.52 : 1.0
-            ball.vx = p.facing * 560 * mult
-            ball.vy = (-390 - (inp.jump ? 120 : 0)) * (fire ? 1.1 : 1.0)
+            ball.vx = p.facing * (fire ? 1240 : 860)
+            ball.vy = fire
+              ? -330
+              : ball.y < p.y - 12
+              ? -280
+              : -475 - (inp.jump ? 140 : 0)
             ball.isFire = fire
             if (fire) p.fireReady = false
+            p.kickTimer = 0.11
           }
         }
       } else {
@@ -99,7 +111,7 @@ export function stepHeadBallServer(
     ball.vy += HB_BALL_GRAVITY * h
     ball.x += ball.vx * h
     ball.y += ball.vy * h
-    ball.vx *= Math.pow(0.84, h)
+    ball.vx *= Math.pow(0.92, h)
     ball.rot += ball.vx * h * 0.032
 
     if (ball.y - HB_BALL_R < 0) {
@@ -135,7 +147,7 @@ export function stepHeadBallServer(
           ball.vx += p.vx * 0.35
           ball.vy += Math.min(0, p.vy * 0.25) - 65
           const spd = Math.hypot(ball.vx, ball.vy)
-          const maxSpd = ball.isFire ? 980 : 760
+          const maxSpd = ball.isFire ? 1320 : 960
           if (spd > maxSpd) {
             ball.vx = (ball.vx / spd) * maxSpd
             ball.vy = (ball.vy / spd) * maxSpd

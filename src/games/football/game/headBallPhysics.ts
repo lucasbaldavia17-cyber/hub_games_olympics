@@ -93,19 +93,27 @@ export function stepHeadBallPhysics(
         }
         if (inp.kick && p.kickTimer <= 0) {
           p.kickTimer = 0.24
-          // Verifica cone frontal de chute na bola!
-          const footX = p.x + p.facing * 26
-          const footY = p.y + 18
-          const dx = ball.x - footX
-          const dy = ball.y - footY
-          const dist = Math.hypot(dx, dy)
-          if (dist < HB_HEAD_R + HB_BALL_R + 24) {
+        }
+        // Janela ativa de chute (0.13s) — acerta chão, voleio e bolas ligeiramente à frente!
+        if (p.kickTimer > 0.11) {
+          const footX = p.x + p.facing * 36
+          const footY = p.y + 4
+          const hitFront =
+            Math.hypot((ball.x - footX) * 0.82, (ball.y - footY) * 0.92) <
+            HB_HEAD_R + HB_BALL_R + 40
+          const hitBody =
+            Math.hypot(ball.x - p.x, ball.y - p.y) < HB_HEAD_R + HB_BALL_R + 28
+          if (hitFront || hitBody) {
             const fire = p.fireReady
-            const mult = fire ? 1.52 : 1.0
-            ball.vx = p.facing * (540 + Math.random() * 60) * mult
-            ball.vy = (-390 - (inp.jump ? 120 : 0)) * (fire ? 1.1 : 1.0)
+            ball.vx = p.facing * (fire ? 1240 : 860 + Math.random() * 45)
+            ball.vy = fire
+              ? -330
+              : ball.y < p.y - 12
+              ? -280
+              : -475 - (inp.jump ? 140 : 0)
             ball.isFire = fire
             if (fire) p.fireReady = false
+            p.kickTimer = 0.11
             events?.onKick?.(fire)
           }
         }
@@ -151,7 +159,7 @@ export function stepHeadBallPhysics(
     ball.vy += HB_BALL_GRAVITY * h
     ball.x += ball.vx * h
     ball.y += ball.vy * h
-    ball.vx *= Math.pow(0.84, h)
+    ball.vx *= Math.pow(0.92, h)
     ball.rot += ball.vx * h * 0.032
 
     // Limites superior e chão
@@ -193,7 +201,7 @@ export function stepHeadBallPhysics(
           ball.vy += Math.min(0, p.vy * 0.25) - 65
           // Limita velocidade máxima
           const spd = Math.hypot(ball.vx, ball.vy)
-          const maxSpd = ball.isFire ? 980 : 760
+          const maxSpd = ball.isFire ? 1320 : 960
           if (spd > maxSpd) {
             ball.vx = (ball.vx / spd) * maxSpd
             ball.vy = (ball.vy / spd) * maxSpd
@@ -301,6 +309,6 @@ export function chooseHeadBallAiInput(
   const closeToBall = Math.abs(ball.x - ai.x) < 76
   const ballAbove = ball.y < ai.y - 42 && ball.y > 140
   const jump = closeToBall && ballAbove && ball.vy > -180
-  const kick = Math.hypot(ball.x - (ai.x - 24), ball.y - (ai.y + 18)) < 68
+  const kick = Math.hypot(ball.x - (ai.x - 32), ball.y - (ai.y + 6)) < 92
   return { move, jump, kick }
 }
