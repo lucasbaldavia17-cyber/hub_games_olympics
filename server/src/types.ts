@@ -1,6 +1,12 @@
 export type OnlineSportId = 'football' | 'fencing' | 'javelin' | 'triple_jump'
 
-export type OnlineFootballMode = 'freekicks' | 'penalties' | 'button_soccer' | 'score_hero'
+export type OnlineFootballMode =
+  | 'freekicks'
+  | 'penalties'
+  | 'button_soccer'
+  | 'score_hero'
+  | 'head_ball'
+  | 'dribble_rush'
 
 export type RoomMode = '1v1' | '2v2'
 
@@ -428,6 +434,116 @@ export interface FencingMatchState {
   winnerTeam: TeamId | null
 }
 
+// === CABEÇUDINHOS 2D ONLINE (HEAD BALL) ===
+export type HeadBallPower = 'fire' | 'freeze' | 'big_goal'
+
+export interface HeadBallInputPayload {
+  move: -1 | 0 | 1
+  jump: boolean
+  kick: boolean
+}
+
+export interface HeadBallPlayerState {
+  id: string
+  name: string
+  countryCode: string
+  team: TeamId
+  slot: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  facing: -1 | 1
+  kickTimer: number
+  frozenUntil: number
+  fireReady: boolean
+  powerCooldownUntil: number
+}
+
+export interface HeadBallMatchState {
+  phase: 'countdown' | 'playing' | 'goal_pause' | 'finished'
+  durationSec: number
+  timeLeftMs: number
+  isGoldenGoal: boolean
+  scoreA: number
+  scoreB: number
+  bigGoalForTeam: TeamId | null
+  bigGoalUntil: number
+  ball: { x: number; y: number; vx: number; vy: number; rot: number; isFire: boolean }
+  players: HeadBallPlayerState[]
+  lastScorerTeam: TeamId | null
+  lastPowerBanner: string | null
+  winnerTeam: TeamId | null
+  seq: number
+}
+
+// === DRIBLE & ARRANCADA ONLINE (SOCCER SKILLS) ===
+export interface DribbleRushInputPayload {
+  dx: number
+  dy: number
+  dash: boolean
+  shoot: boolean
+}
+
+export type DribbleRushOutcome = 'goal' | 'tackle' | 'saved' | 'miss' | 'timeout'
+
+export interface DribbleRushPlayerState {
+  id: string
+  name: string
+  countryCode: string
+  team: TeamId
+  role: 'attacker' | 'defender'
+  x: number
+  y: number
+  vx: number
+  vy: number
+  facingX: number
+  facingY: number
+  dashTimer: number
+  dashCooldown: number
+  tackleTimer: number
+  tackleCooldown: number
+  stunTimer: number
+  hasBall: boolean
+}
+
+export interface DribbleRushMatchState {
+  phase: 'playing' | 'round_result' | 'finished'
+  roundsPerTeam: number
+  roundIndex: number
+  turnNumber: number
+  totalRegularTurns: number
+  isSuddenDeath: boolean
+  attackingTeam: TeamId
+  defendingTeam: TeamId
+  timeLeftMs: number
+  scoreA: number
+  scoreB: number
+  historyA: DribbleRushOutcome[]
+  historyB: DribbleRushOutcome[]
+  keeper: { x: number; y: number; diveDir: number }
+  ball: {
+    x: number
+    y: number
+    vx: number
+    vy: number
+    z: number
+    vz: number
+    rot: number
+    ownerId: string | null
+    shotActive: boolean
+  }
+  players: DribbleRushPlayerState[]
+  lastOutcome: {
+    outcome: DribbleRushOutcome
+    label: string
+    sublabel: string
+    isGoal: boolean
+  } | null
+  winnerTeam: TeamId | null
+  seq: number
+}
+
 export interface RoomSnapshot {
   code: string
   sportId: OnlineSportId
@@ -441,6 +557,8 @@ export interface RoomSnapshot {
   penaltyMatch: PenaltyMatchState | null
   buttonSoccerMatch: ButtonSoccerMatchState | null
   scoreHeroMatch: ScoreHeroMatchState | null
+  headBallMatch: HeadBallMatchState | null
+  dribbleRushMatch: DribbleRushMatchState | null
   fencingMatch: FencingMatchState | null
 }
 
@@ -457,11 +575,14 @@ export interface InternalRoom {
   penaltyMatch: PenaltyMatchState | null
   buttonSoccerMatch: ButtonSoccerMatchState | null
   scoreHeroMatch: ScoreHeroMatchState | null
+  headBallMatch: HeadBallMatchState | null
+  dribbleRushMatch: DribbleRushMatchState | null
   fencingMatch: FencingMatchState | null
   createdAt: number
   shotClockTimer: NodeJS.Timeout | null
   fallbackTimer: NodeJS.Timeout | null
   nextTurnTimer: NodeJS.Timeout | null
+  realtimeTickTimer: NodeJS.Timeout | null
   graceTimers: Map<string, NodeJS.Timeout>
   turnIndex: number
   bsTurnIndexA: number

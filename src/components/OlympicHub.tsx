@@ -77,10 +77,28 @@ const FOOTBALL_CARDS: FootballCardDef[] = [
     badgeType: 'new',
   },
   {
+    id: 'head_ball',
+    title: 'Cabeçudinhos 2D',
+    subtitle: 'Estilo Head Ball: 60s frenéticos com Super Chute, Gelo e Gol Gigante!',
+    cat: 'Arcade • Poderes',
+    accent: '#f43f5e',
+    badge: 'NOVO',
+    badgeType: 'new',
+  },
+  {
+    id: 'dribble_rush',
+    title: 'Drible & Arrancada',
+    subtitle: 'Estilo Soccer Skills: arraste, dê finta no rival e marque no gol!',
+    cat: '1×1 • Ação',
+    accent: '#a78bfa',
+    badge: 'NOVO',
+    badgeType: 'new',
+  },
+  {
     id: 'online',
     title: 'Arena Online Futebol',
-    subtitle: '1×1 e 2×2 • Faltas, Pênaltis, Botão e Jogada de Mestre!',
-    cat: '4 Modos • Online',
+    subtitle: '1×1 e 2×2 • Todos os 6 modos de futebol em tempo real!',
+    cat: '6 Modos • Online',
     accent: '#4ade80',
     badge: 'ONLINE',
     badgeType: 'online',
@@ -240,7 +258,7 @@ export function OlympicHub({
             }}
           >
             ⚽ Futebol
-            <span className="oh-tab-count">6 MODOS</span>
+            <span className="oh-tab-count">8 MODOS</span>
           </button>
         </nav>
       </section>

@@ -5,6 +5,78 @@ interface FootballArtworkProps {
 }
 
 export function FootballArtwork({ mode }: FootballArtworkProps) {
+  if (mode === 'head_ball') {
+    return (
+      <svg viewBox="0 0 280 120" className="oh-art-svg">
+        <defs>
+          <linearGradient id="fb-hb-bg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1e1b4b" />
+            <stop offset="68%" stopColor="#312e81" />
+            <stop offset="69%" stopColor="#15803d" />
+            <stop offset="100%" stopColor="#052e16" />
+          </linearGradient>
+        </defs>
+        <rect width="280" height="120" fill="url(#fb-hb-bg)" />
+        {/* Traves laterais */}
+        <path d="M6 88 V36 H28" fill="none" stroke="#f8fafc" strokeWidth="4" />
+        <path d="M274 88 V36 H252" fill="none" stroke="#f8fafc" strokeWidth="4" />
+        {/* Cabeçudinho A */}
+        <g transform="translate(86,68)">
+          <rect x="-10" y="10" width="20" height="14" rx="5" fill="#facc15" />
+          <circle cx="0" cy="-4" r="18" fill="#f2c097" stroke="#0f172a" strokeWidth="2.5" />
+          <path d="M-16,-12 Q0,-26 16,-12 Z" fill="#1e293b" />
+          <circle cx="7" cy="-5" r="2.8" fill="#0f172a" />
+          <rect x="6" y="18" width="14" height="7" rx="3" fill="#0f172a" />
+        </g>
+        {/* Cabeçudinho B */}
+        <g transform="translate(194,64)">
+          <rect x="-10" y="10" width="20" height="14" rx="5" fill="#38bdf8" />
+          <circle cx="0" cy="-4" r="18" fill="#c68e63" stroke="#0f172a" strokeWidth="2.5" />
+          <path d="M-16,-12 Q0,-25 16,-12 Z" fill="#3f2718" />
+          <circle cx="-7" cy="-5" r="2.8" fill="#0f172a" />
+          <rect x="-20" y="18" width="14" height="7" rx="3" fill="#0f172a" />
+        </g>
+        {/* Bola de fogo no alto */}
+        <path d="M112 36 Q130 22 140 28" stroke="#fb923c" strokeWidth="6" strokeLinecap="round" opacity="0.65" />
+        <circle cx="140" cy="28" r="11" fill="#f8fafc" stroke="#f97316" strokeWidth="3" />
+        <polygon points="140,22 145,26 143,32 137,32 135,26" fill="#0f172a" />
+      </svg>
+    )
+  }
+
+  if (mode === 'dribble_rush') {
+    return (
+      <svg viewBox="0 0 280 120" className="oh-art-svg">
+        <defs>
+          <linearGradient id="fb-dr-bg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0f172a" />
+            <stop offset="22%" stopColor="#14532d" />
+            <stop offset="100%" stopColor="#166534" />
+          </linearGradient>
+        </defs>
+        <rect width="280" height="120" fill="url(#fb-dr-bg)" />
+        {/* Gol no topo */}
+        <path d="M92 34 V12 H188 V34" fill="rgba(255,255,255,0.08)" stroke="#f8fafc" strokeWidth="4" />
+        <rect x="46" y="34" width="188" height="58" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="2" />
+        {/* Trilha de arrancada */}
+        <path d="M116 104 Q168 78 134 52" fill="none" stroke="#a78bfa" strokeWidth="5" strokeDasharray="6 5" strokeLinecap="round" />
+        {/* Defensor tentando dar bote */}
+        <g transform="translate(166,64)">
+          <circle r="11" fill="#ef4444" stroke="#ffffff" strokeWidth="2.5" />
+          <text y="3.5" textAnchor="middle" fill="#fff" fontSize="9" fontWeight="900">4</text>
+        </g>
+        {/* Atacante com a bola */}
+        <g transform="translate(122,92)">
+          <circle r="12" fill="#facc15" stroke="#0f172a" strokeWidth="2.5" />
+          <text y="3.5" textAnchor="middle" fill="#0f172a" fontSize="9" fontWeight="900">10</text>
+        </g>
+        <circle cx="136" cy="78" r="7" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.8" />
+        {/* Goleiro */}
+        <rect x="128" y="26" width="24" height="10" rx="5" fill="#84cc16" stroke="#0f172a" strokeWidth="1.8" />
+      </svg>
+    )
+  }
+
   if (mode === 'goalkeeper') {
     return (
       <svg viewBox="0 0 280 120" className="oh-art-svg">
