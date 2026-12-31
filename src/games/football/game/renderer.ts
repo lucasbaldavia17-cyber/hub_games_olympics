@@ -1498,7 +1498,7 @@ function drawSubtleCurveHint(
     const p0 = pts[i]
     const p1 = pts[i + 1]
     const progress = i / segCount
-    const fade = Math.pow(1 - progress, 1.65)
+    const fade = Math.pow(1 - progress, 1.25)
 
     // Halo muito suave
     ctx.strokeStyle = color
@@ -1511,7 +1511,7 @@ function drawSubtleCurveHint(
 
     // Linha principal fina e afunilada que dissolve no ar
     ctx.lineWidth = Math.max(0.8, 2.6 * (1 - progress * 0.72))
-    ctx.globalAlpha = 0.56 * fade
+    ctx.globalAlpha = 0.52 * fade
     ctx.beginPath()
     ctx.moveTo(p0.x, p0.y)
     ctx.lineTo(p1.x, p1.y)

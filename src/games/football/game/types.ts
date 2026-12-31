@@ -141,6 +141,7 @@ export interface TrailPoint {
 export interface BallState {
   pos: Vec3
   vel: Vec3
+  startZ?: number // z inicial da cobrança para calcular o terço do trajeto
   spinX: number // topspin/backspin (rad/s visual/lift)
   spinY: number // sidespin (+ bends right, - bends left)
   rotAngle: number

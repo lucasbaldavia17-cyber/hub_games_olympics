@@ -603,6 +603,7 @@ export class GameEngine {
     return {
       pos: { x: this.ballStart.x, y: BALL_RADIUS, z: this.ballStart.z },
       vel: { x: 0, y: 0, z: 0 },
+      startZ: this.ballStart.z,
       spinX: 0,
       spinY: 0,
       rotAngle: 0,

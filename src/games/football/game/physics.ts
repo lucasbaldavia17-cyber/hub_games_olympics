@@ -414,12 +414,27 @@ export function computeLaunchParams(
   }
 }
 
+/**
+ * Fator de efeito lateral (curva Magnus) por terço do trajeto:
+ * - 1º terço (0% -> 33.3%): 0 (bola segue reta para onde foi apontada)
+ * - 2º e 3º terços: entra suavemente (smoothstep) com ganho compensado (2.25x)
+ */
+export function getLateralCurveFactor(startZ: number, currentZ: number): number {
+  const totalZ = Math.max(4, startZ)
+  const progress = Math.max(0, Math.min(1, (totalZ - currentZ) / totalZ))
+  if (progress <= 1 / 3) return 0
+  const t = Math.min(1, (progress - 1 / 3) / 0.12)
+  const smooth = t * t * (3 - 2 * t)
+  return smooth * 2.25
+}
+
 function getMagnusAccel(ball: BallState): Vec3 {
   const profile = KICK_PROFILES[ball.kickType]
   const speed = Math.hypot(ball.vel.x, ball.vel.y, ball.vel.z)
   if (speed < 1.0) return { x: 0, y: 0, z: 0 }
 
-  const lateralAccel = ball.spinY * speed * 0.044
+  const curveFactor = getLateralCurveFactor(ball.startZ ?? 20, ball.pos.z)
+  const lateralAccel = ball.spinY * speed * 0.044 * curveFactor
 
   let dipAccel = 0
   if (ball.kickType === 'knuckleball') {
@@ -962,6 +977,7 @@ export function simulatePreviewCurve(
   const sim: BallState = {
     pos: { x: ballStart.x, y: BALL_RADIUS, z: ballStart.z },
     vel: { ...launch.vel },
+    startZ: ballStart.z,
     spinX: launch.spinX,
     spinY: launch.spinY,
     rotAngle: 0,
@@ -984,9 +1000,9 @@ export function simulatePreviewCurve(
   }
 
   const pts: Vec3[] = [{ ...sim.pos }]
-  const maxTravelZ = Math.max(4.5, Math.min(8.2, ballStart.z * 0.36))
+  const maxTravelZ = Math.max(6.5, Math.min(11.5, ballStart.z * 0.54))
   const step = 0.016
-  const maxSteps = 28
+  const maxSteps = 40
   for (let i = 0; i < maxSteps; i++) {
     if (sim.pos.z <= 2.5 || ballStart.z - sim.pos.z >= maxTravelZ) break
     const spd = Math.hypot(sim.vel.x, sim.vel.y, sim.vel.z)
