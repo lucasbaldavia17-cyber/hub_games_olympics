@@ -23,6 +23,7 @@ export interface HeadBallInput {
   move: -1 | 0 | 1
   jump: boolean
   kick: boolean
+  speedScale?: number
 }
 
 export interface HeadBallEntity {
@@ -85,7 +86,8 @@ export function stepHeadBallPhysics(
       const frozen = now < p.frozenUntil
       const inp = inputs[p.id] ?? { move: 0, jump: false, kick: false }
       if (!frozen) {
-        p.vx = inp.move * HB_MOVE_SPEED
+        const spdScale = inp.speedScale ?? 1
+        p.vx = inp.move * HB_MOVE_SPEED * spdScale
         if (inp.move !== 0) p.facing = inp.move > 0 ? 1 : -1
         const onGround = p.y >= HB_GROUND_Y - HB_HEAD_R - 2
         if (inp.jump && onGround) {
@@ -94,15 +96,15 @@ export function stepHeadBallPhysics(
         if (inp.kick && p.kickTimer <= 0) {
           p.kickTimer = 0.24
         }
-        // Janela ativa de chute (0.13s) — acerta chão, voleio e bolas ligeiramente à frente!
-        if (p.kickTimer > 0.11) {
-          const footX = p.x + p.facing * 36
-          const footY = p.y + 4
+        // Janela ativa de chute calibrada (0.11s) — alcance justo alinhado à chuteira!
+        if (p.kickTimer > 0.13) {
+          const footX = p.x + p.facing * 30
+          const footY = p.y + 10
           const hitFront =
-            Math.hypot((ball.x - footX) * 0.82, (ball.y - footY) * 0.92) <
-            HB_HEAD_R + HB_BALL_R + 40
+            Math.hypot((ball.x - footX) * 0.94, ball.y - footY) <
+            HB_HEAD_R + HB_BALL_R + 22
           const hitBody =
-            Math.hypot(ball.x - p.x, ball.y - p.y) < HB_HEAD_R + HB_BALL_R + 28
+            Math.hypot(ball.x - p.x, ball.y - p.y) < HB_HEAD_R + HB_BALL_R + 12
           if (hitFront || hitBody) {
             const fire = p.fireReady
             ball.vx = p.facing * (fire ? 1240 : 860 + Math.random() * 45)
@@ -113,7 +115,7 @@ export function stepHeadBallPhysics(
               : -475 - (inp.jump ? 140 : 0)
             ball.isFire = fire
             if (fire) p.fireReady = false
-            p.kickTimer = 0.11
+            p.kickTimer = 0.13
             events?.onKick?.(fire)
           }
         }
@@ -310,10 +312,11 @@ export function chooseHeadBallAiInput(
   if (dx < -deadZone) move = -1
   else if (dx > deadZone) move = 1
 
-  const closeToBall = Math.abs(ball.x - ai.x) < 68 + d * 20
+  const closeToBall = Math.abs(ball.x - ai.x) < 62 + d * 18
   const ballAbove = ball.y < ai.y - 40 && ball.y > 125
   const jump = closeToBall && ballAbove && ball.vy > -180 && (d > 0.65 || ball.x > HB_W * 0.5)
-  const kickRange = 64 + d * 34
-  const kick = Math.hypot(ball.x - (ai.x - 32), ball.y - (ai.y + 6)) < kickRange
-  return { move, jump, kick }
+  const kickRange = 54 + d * 24
+  const kick = Math.hypot(ball.x - (ai.x - 30), ball.y - (ai.y + 10)) < kickRange
+  const speedScale = 0.64 + d * 0.42
+  return { move, jump, kick, speedScale }
 }

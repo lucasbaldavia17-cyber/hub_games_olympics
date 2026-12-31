@@ -19,6 +19,7 @@ export interface Country {
   code: string
   name: string
   flag: string
+  rating: number
   primary: string
   secondary: string
   accent: string

@@ -8,7 +8,9 @@ import {
   advanceWorldCupAfterPlayerMatch,
   createWorldCupTournament,
   getDisciplineForRound,
+  getMatchDifficulty,
   getPlayerCurrentMatch,
+  simulateAiMatch,
 } from '../src/games/football/game/worldCupBracket.ts'
 
 const SERVER_URL = 'http://localhost:3001'
@@ -232,7 +234,20 @@ async function run() {
     const semiLoss = advanceWorldCupAfterPlayerMatch(cupSemi, { won: false, goalsFor: 1, goalsAgainst: 2, score: 200 })
     assert.equal(semiLoss.next.status, 'eliminated')
     assert.equal(semiLoss.medal, 'bronze')
-    console.log('✓ [UNIT] Copa do Mundo 16 seleções OK: chaveamento único, IA sem empate, Campeão (🥇) e Semifinal (🥉)!')
+
+    // Força realista: Argentina (94) deve vencer Quênia (68) na grande maioria das simulações (>75%)
+    const arg = COUNTRIES.find((c) => c.code === 'ARG')!
+    const ken = COUNTRIES.find((c) => c.code === 'KEN')!
+    assert.ok(
+      getMatchDifficulty(arg, 3) > getMatchDifficulty(ken, 0) + 0.45,
+      'Dificuldade contra Argentina na Final deve ser muito maior que contra Quênia nas Oitavas'
+    )
+    let argWins = 0
+    for (let i = 0; i < 200; i++) {
+      if (simulateAiMatch(arg, ken).winner.code === 'ARG') argWins++
+    }
+    assert.ok(argWins >= 150, `ARG (94) deveria vencer KEN (68) em >= 75% (obteve ${argWins}/200)`)
+    console.log(`✓ [UNIT] Copa do Mundo 16 seleções OK: ARG vs KEN=${argWins}/200 vitórias, dificuldade realista & troféus!`)
   }
 
   const a = await connectClient('A')
@@ -418,6 +433,18 @@ async function run() {
         }
       }
       assert.equal(frontGoal, 'A', 'Chute frontal na boca do gol direito deveria marcar gol do Time A!')
+
+      // Unit: hitbox calibrada do chute — perto acerta, longe demais erra
+      const pNear = { id: 'k', team: 'A' as const, x: 400, y: HB_GROUND_Y - 31, vx: 0, vy: 0, facing: 1 as const, kickTimer: 0, frozenUntil: 0, fireReady: false }
+      const bNear = { x: 400 + 50, y: HB_GROUND_Y - 21, vx: 0, vy: 0, rot: 0, isFire: false }
+      stepHeadBallPhysics(1 / 60, [pNear], bNear, { k: { move: 0, jump: false, kick: true } }, null, 0, 100)
+      assert.ok(bNear.vx > 500, `Bola perto da chuteira deveria ser chutada (vx=${bNear.vx.toFixed(1)})`)
+
+      const pFar = { id: 'k', team: 'A' as const, x: 400, y: HB_GROUND_Y - 31, vx: 0, vy: 0, facing: 1 as const, kickTimer: 0, frozenUntil: 0, fireReady: false }
+      const bFar = { x: 400 + 125, y: HB_GROUND_Y - 21, vx: 0, vy: 0, rot: 0, isFire: false }
+      stepHeadBallPhysics(1 / 60, [pFar], bFar, { k: { move: 0, jump: false, kick: true } }, null, 0, 100)
+      assert.equal(bFar.vx, 0, `Bola longe demais (125px) NÃO pode ser acertada pelo chute (vx=${bFar.vx.toFixed(1)})`)
+      console.log('✓ [UNIT] Hitbox calibrada do chute nos Cabeçudinhos OK: perto acerta, longe (125px) erra!')
 
       await setupTwoPlayerRoom(a, b, idA, idB, 'head_ball', 60)
       const hbStart = await emitAck<{ ok: boolean; room?: any; error?: string }>(a, 'room:start_match')

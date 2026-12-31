@@ -3,6 +3,7 @@ import { Award, Globe, Play, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { FootballArtwork } from '../games/football/components/FootballArtwork'
 import type { OnlineSportId } from '../multiplayer/types'
 import { olympicAudio } from '../shared/audio'
+import { CountryFlag } from '../shared/CountryFlag'
 import { COUNTRIES, getCountryByCode } from '../shared/countries'
 import { getPlayerMedalTotals } from '../shared/olympicStore'
 import { SPORTS, SPORTS_ORDER } from '../shared/sports'
@@ -182,7 +183,7 @@ export function OlympicHub({
                 setCountryPickerOpen((v) => !v)
               }}
             >
-              <span className="flag">{country.flag}</span>
+              <CountryFlag code={country.code} size={22} />
               <span>{country.code}</span>
               <span
                 className="oh-kit-dot"
@@ -201,7 +202,7 @@ export function OlympicHub({
                       setCountryPickerOpen(false)
                     }}
                   >
-                    <span>{c.flag}</span>
+                    <CountryFlag code={c.code} size={20} />
                     <span>{c.name}</span>
                   </button>
                 ))}

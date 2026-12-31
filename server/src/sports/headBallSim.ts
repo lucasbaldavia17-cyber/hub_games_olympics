@@ -51,15 +51,15 @@ export function stepHeadBallServer(
         if (inp.kick && p.kickTimer <= 0) {
           p.kickTimer = 0.24
         }
-        // Janela ativa de chute (0.13s) — acerta chão, voleio e bolas ligeiramente à frente!
-        if (p.kickTimer > 0.11) {
-          const footX = p.x + p.facing * 36
-          const footY = p.y + 4
+        // Janela ativa de chute calibrada (0.11s) — alcance justo alinhado à chuteira!
+        if (p.kickTimer > 0.13) {
+          const footX = p.x + p.facing * 30
+          const footY = p.y + 10
           const hitFront =
-            Math.hypot((ball.x - footX) * 0.82, (ball.y - footY) * 0.92) <
-            HB_HEAD_R + HB_BALL_R + 40
+            Math.hypot((ball.x - footX) * 0.94, ball.y - footY) <
+            HB_HEAD_R + HB_BALL_R + 22
           const hitBody =
-            Math.hypot(ball.x - p.x, ball.y - p.y) < HB_HEAD_R + HB_BALL_R + 28
+            Math.hypot(ball.x - p.x, ball.y - p.y) < HB_HEAD_R + HB_BALL_R + 12
           if (hitFront || hitBody) {
             const fire = p.fireReady
             ball.vx = p.facing * (fire ? 1240 : 860)
@@ -70,7 +70,7 @@ export function stepHeadBallServer(
               : -475 - (inp.jump ? 140 : 0)
             ball.isFire = fire
             if (fire) p.fireReady = false
-            p.kickTimer = 0.11
+            p.kickTimer = 0.13
           }
         }
       } else {

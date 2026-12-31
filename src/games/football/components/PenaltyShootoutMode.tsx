@@ -17,6 +17,7 @@ import { createCamera, projectPoint, unprojectToPlaneZ } from '../game/projectio
 import { drawBallShadow3D, drawFootballStage3D } from '../game/renderer'
 import type { NetRipple, Vec3 } from '../game/types'
 import { computeKeeperGoalRect, pointerToKeeperWorld, projectFromKeeperWorld } from '../online/onlinePhysics'
+import { CountryFlag } from '../../../shared/CountryFlag'
 import { COUNTRIES } from '../../../shared/countries'
 import {
   drawOlympicSky,
@@ -36,6 +37,7 @@ interface PenaltyShootoutModeProps {
   onBackToFootball: () => void
   onFinishScore: (score: number) => void
   forcedRival?: Country
+  aiDifficulty?: number
   stageBadge?: string
   autoStart?: boolean
   onMatchEnd?: (res: { won: boolean; goalsFor: number; goalsAgainst: number; score: number }) => void
@@ -86,6 +88,7 @@ export function PenaltyShootoutMode({
   onBackToFootball,
   onFinishScore,
   forcedRival,
+  aiDifficulty = 0.65,
   stageBadge,
   autoStart = false,
   onMatchEnd,
@@ -337,9 +340,9 @@ export function PenaltyShootoutMode({
       true
     )
 
-    // IA do goleiro rival escolhe o canto
+    // IA do goleiro rival escolhe o canto escalonado pela força da seleção!
     const pickLeft = Math.random() < 0.5
-    const guessChance = Math.min(0.58, 0.36 + (st.roundNum - 1) * 0.045)
+    const guessChance = Math.min(0.68, 0.20 + aiDifficulty * 0.44 + (st.roundNum - 1) * 0.025)
     if (st.shotStyle === 'panenka') {
       st.aiDiveDir = Math.random() < 0.8 ? (pickLeft ? -1 : 1) : 0
     } else if (Math.random() < guessChance) {
@@ -655,7 +658,7 @@ export function PenaltyShootoutMode({
         const telStart = st.roundNum >= 4 || st.suddenDeath ? 0.72 : 0.58
         st.rivalTelegraph = st.runProgress >= telStart ? (st.runProgress - telStart) / (1 - telStart) : 0
         if (st.runProgress >= 1) {
-          const flightT = Math.max(0.45, 0.65 - Math.min(0.18, (st.roundNum - 1) * 0.032))
+          const flightT = Math.max(0.42, 0.72 - aiDifficulty * 0.2 - Math.min(0.1, (st.roundNum - 1) * 0.02))
           st.rivalBallVel = {
             x: st.rivalTargetX / flightT,
             y: (st.rivalTargetY - BALL_RADIUS + 0.5 * GRAVITY * flightT * flightT) / flightT,
@@ -1200,8 +1203,8 @@ export function PenaltyShootoutMode({
           <div className={`oh-res-big ${winner === 'player' ? 'good' : ''}`}>
             {winner === 'player' ? 'CAMPEÃO!' : 'DERROTA'}
           </div>
-          <p className="oh-res-note">
-            {country.flag} <strong>{myResults.filter(Boolean).length}</strong> × <strong>{rivalResults.filter(Boolean).length}</strong> {rival.flag} • <strong>{score} pts</strong>
+          <p className="oh-res-note" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
+            <CountryFlag code={country.code} size={22} /> <strong>{myResults.filter(Boolean).length}</strong> × <strong>{rivalResults.filter(Boolean).length}</strong> <CountryFlag code={rival.code} size={22} /> • <strong>{score} pts</strong>
           </p>
           <div className="oh-btn-row">
             {onMatchEnd ? (

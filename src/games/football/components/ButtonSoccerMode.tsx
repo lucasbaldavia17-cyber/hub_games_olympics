@@ -29,6 +29,7 @@ import {
   type TableBall,
 } from '../game/buttonSoccerPhysics'
 import { getJerseyTextColor } from '../game/playerRenderer'
+import { CountryFlag } from '../../../shared/CountryFlag'
 import { COUNTRIES } from '../../../shared/countries'
 import {
   drawParticles2D,
@@ -182,7 +183,8 @@ export function ButtonSoccerMode({
 
   const pickAiPower = (st: typeof stRef.current): ButtonSoccerPower | null => {
     const avail = BUTTON_SOCCER_POWERS.map((p) => p.id).filter((id) => st.aiPowers[id] > 0)
-    if (avail.length === 0 || Math.random() > 0.45) return null
+    const chance = 0.18 + aiDifficulty * 0.45
+    if (avail.length === 0 || Math.random() > chance) return null
     return avail[Math.floor(Math.random() * avail.length)]
   }
 
@@ -885,9 +887,9 @@ export function ButtonSoccerMode({
 
         <div className="oh-gk-stats oh-glass" style={{ gap: 10 }}>
           {stageBadge && <span className="oh-target-pill" style={{ color: '#fde047' }}>{stageBadge}</span>}
-          <span className="oh-target-pill">{country.flag} <strong>{playerGoals}</strong></span>
+          <span className="oh-target-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><CountryFlag code={country.code} size={20} /> <strong>{playerGoals}</strong></span>
           <span style={{ opacity: 0.55, fontSize: 11 }}>×</span>
-          <span className="oh-target-pill"><strong>{aiGoals}</strong> {rival.flag}</span>
+          <span className="oh-target-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><strong>{aiGoals}</strong> <CountryFlag code={rival.code} size={20} /></span>
           <span className="oh-target-pill" style={{ color: '#fde047' }}>
             {phase === 'intro' || phase === 'finished' ? 'ATÉ 3' : turn === 'player' ? 'SUA VEZ' : 'RIVAL'}
           </span>
@@ -958,8 +960,8 @@ export function ButtonSoccerMode({
           <div className={`oh-res-big ${playerGoals >= WIN_GOALS ? 'good' : ''}`}>
             {playerGoals >= WIN_GOALS ? 'VITÓRIA!' : 'DERROTA'}
           </div>
-          <p className="oh-res-note">
-            {country.flag} <strong>{playerGoals}</strong> × <strong>{aiGoals}</strong> {rival.flag} • <strong>{score} pts</strong>
+          <p className="oh-res-note" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
+            <CountryFlag code={country.code} size={22} /> <strong>{playerGoals}</strong> × <strong>{aiGoals}</strong> <CountryFlag code={rival.code} size={22} /> • <strong>{score} pts</strong>
           </p>
           <div className="oh-btn-row">
             {onMatchEnd ? (

@@ -18,6 +18,7 @@ import {
 } from '../game/headBallPhysics'
 import { drawHeadBallArena, drawHeadBallBall, drawProHeadBallPlayer } from '../game/headBallRenderer'
 import { HeadBallVfxSystem } from '../game/headBallVfx'
+import { CountryFlag } from '../../../shared/CountryFlag'
 import { COUNTRIES } from '../../../shared/countries'
 import { drawOlympicSky, drawOlympicStands } from '../../../shared/stadiumRenderer'
 import type { Country } from '../../../shared/types'
@@ -506,11 +507,11 @@ export function HeadBallMode({
 
         <div className="oh-gk-stats oh-glass" style={{ gap: 10 }}>
           {stageBadge && <span className="oh-target-pill" style={{ color: '#fde047' }}>{stageBadge}</span>}
-          <span className="oh-target-pill">{country.flag} <strong>{scoreA}</strong></span>
+          <span className="oh-target-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><CountryFlag code={country.code} size={20} /> <strong>{scoreA}</strong></span>
           <span className="oh-target-pill" style={{ color: isGoldenGoal ? '#facc15' : '#38bdf8' }}>
             {isGoldenGoal ? '⚡ OURO' : `${timeLeft}s`}
           </span>
-          <span className="oh-target-pill"><strong>{scoreB}</strong> {rival.flag}</span>
+          <span className="oh-target-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><strong>{scoreB}</strong> <CountryFlag code={rival.code} size={20} /></span>
         </div>
 
         <div className="oh-event-right oh-pointer">
@@ -630,8 +631,8 @@ export function HeadBallMode({
           <div className={`oh-res-big ${scoreA > scoreB ? 'good' : ''}`}>
             {scoreA > scoreB ? 'VITÓRIA!' : 'FIM DE JOGO'}
           </div>
-          <p className="oh-res-note">
-            {country.flag} <strong>{scoreA}</strong> × <strong>{scoreB}</strong> {rival.flag}
+          <p className="oh-res-note" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
+            <CountryFlag code={country.code} size={22} /> <strong>{scoreA}</strong> × <strong>{scoreB}</strong> <CountryFlag code={rival.code} size={22} />
           </p>
           <div className="oh-btn-row">
             {onMatchEnd ? (

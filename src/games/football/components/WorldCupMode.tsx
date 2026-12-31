@@ -6,9 +6,10 @@ import { PenaltyShootoutMode } from './PenaltyShootoutMode'
 import {
   advanceWorldCupAfterPlayerMatch,
   createWorldCupTournament,
-  getDifficultyForRound,
+  getDifficultyLabel,
   getDisciplineForRound,
   getDisciplineLabel,
+  getMatchDifficulty,
   getPlayerCurrentMatch,
   loadWorldCupTrophies,
   recordWorldCupTitle,
@@ -19,6 +20,7 @@ import {
   type WorldCupTrophySave,
 } from '../game/worldCupBracket'
 import { olympicAudio } from '../../../shared/audio'
+import { CountryFlag } from '../../../shared/CountryFlag'
 import { COUNTRIES } from '../../../shared/countries'
 import type { Country, MedalType } from '../../../shared/types'
 
@@ -74,7 +76,7 @@ export function WorldCupMode({
     if (active) {
       const roundMeta = WORLD_CUP_ROUNDS[tournament.currentRoundIndex]
       const roundDisc = getDisciplineForRound(tournament.discipline, tournament.currentRoundIndex)
-      const diff = getDifficultyForRound(tournament.currentRoundIndex)
+      const diff = getMatchDifficulty(active.rival, tournament.currentRoundIndex)
       const badge = `🏆 ${roundMeta.shortName}`
 
       if (roundDisc === 'penalties') {
@@ -87,6 +89,7 @@ export function WorldCupMode({
             onBackToFootball={() => setView('bracket')}
             onFinishScore={() => {}}
             forcedRival={active.rival}
+            aiDifficulty={diff}
             stageBadge={badge}
             autoStart
             onMatchEnd={handleMatchEnd}
@@ -145,41 +148,48 @@ export function WorldCupMode({
               <ArrowLeft size={16} /> Nova Copa
             </button>
             <div className="wc-title-badge">
-              <Trophy size={15} /> {tournament.playerCountry.flag} {tournament.playerCountry.name}
+              <Trophy size={15} /> <CountryFlag code={tournament.playerCountry.code} size={20} /> {tournament.playerCountry.name}
             </div>
             <button className="oh-icon-btn oh-glass" onClick={onToggleMute}>
               {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
             </button>
           </div>
 
-          {tournament.status === 'active' && active && (
-            <div className="wc-match-banner">
-              <div className="wc-section-label" style={{ margin: 0 }}>
-                {roundMeta.name} • {getDisciplineLabel(roundDisc)}
-              </div>
-              <div className="wc-match-versus">
-                <div className="wc-vs-team">
-                  <span className="wc-vs-flag">{tournament.playerCountry.flag}</span>
-                  <span className="wc-vs-name">{tournament.playerCountry.name}</span>
+          {tournament.status === 'active' && active && (() => {
+            const matchDiff = getMatchDifficulty(active.rival, tournament.currentRoundIndex)
+            const diffMeta = getDifficultyLabel(matchDiff)
+            return (
+              <div className="wc-match-banner">
+                <div className="wc-section-label" style={{ margin: 0 }}>
+                  {roundMeta.name} • {getDisciplineLabel(roundDisc)} •{' '}
+                  <span style={{ color: diffMeta.color }}>{diffMeta.label}</span>
                 </div>
-                <span className="wc-vs-x">×</span>
-                <div className="wc-vs-team">
-                  <span className="wc-vs-flag">{active.rival.flag}</span>
-                  <span className="wc-vs-name">{active.rival.name}</span>
+                <div className="wc-match-versus">
+                  <div className="wc-vs-team">
+                    <CountryFlag code={tournament.playerCountry.code} size={54} />
+                    <span className="wc-vs-name">{tournament.playerCountry.name}</span>
+                    <span style={{ fontSize: 11, color: '#fde047', fontWeight: 800 }}>OVR {tournament.playerCountry.rating}</span>
+                  </div>
+                  <span className="wc-vs-x">×</span>
+                  <div className="wc-vs-team">
+                    <CountryFlag code={active.rival.code} size={54} />
+                    <span className="wc-vs-name">{active.rival.name}</span>
+                    <span style={{ fontSize: 11, color: diffMeta.color, fontWeight: 800 }}>OVR {active.rival.rating}</span>
+                  </div>
                 </div>
+                <button
+                  className="oh-primary-btn"
+                  onClick={() => {
+                    olympicAudio.unlock()
+                    olympicAudio.playTick(840)
+                    setView('playing')
+                  }}
+                >
+                  <Play size={16} fill="currentColor" /> Jogar {roundMeta.shortName}!
+                </button>
               </div>
-              <button
-                className="oh-primary-btn"
-                onClick={() => {
-                  olympicAudio.unlock()
-                  olympicAudio.playTick(840)
-                  setView('playing')
-                }}
-              >
-                <Play size={16} fill="currentColor" /> Jogar {roundMeta.shortName}!
-              </button>
-            </div>
-          )}
+            )
+          })()}
 
           {tournament.status !== 'active' && (
             <div className="wc-match-banner">
@@ -197,8 +207,8 @@ export function WorldCupMode({
               >
                 {tournament.placementLabel}
               </div>
-              <div style={{ fontSize: 13.5, color: '#cbd5e1' }}>
-                {tournament.playerCountry.flag} {tournament.playerCountry.name} • Gols{' '}
+              <div style={{ fontSize: 13.5, color: '#cbd5e1', display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <CountryFlag code={tournament.playerCountry.code} size={22} /> {tournament.playerCountry.name} • Gols{' '}
                 <strong>{tournament.goalsFor}</strong> pró / <strong>{tournament.goalsAgainst}</strong> contra •{' '}
                 <strong>{tournament.totalScore} pts</strong>
               </div>
@@ -234,13 +244,29 @@ export function WorldCupMode({
                           <div key={m.id} className={`wc-slot-card ${m.isPlayerMatch ? 'player' : ''}`}>
                             <div className="wc-slot-row">
                               <span className={`wc-slot-team ${aWon ? 'winner' : bWon ? 'loser' : ''}`}>
-                                {m.teamA ? `${m.teamA.flag} ${m.teamA.code}` : '— A definir'}
+                                {m.teamA ? (
+                                  <>
+                                    <CountryFlag code={m.teamA.code} size={18} />
+                                    <span>{m.teamA.code}</span>
+                                    <span style={{ opacity: 0.65, fontSize: 10 }}>{m.teamA.rating}</span>
+                                  </>
+                                ) : (
+                                  '— A definir'
+                                )}
                               </span>
                               <span className="wc-slot-score">{m.scoreA !== null ? m.scoreA : ''}</span>
                             </div>
                             <div className="wc-slot-row">
                               <span className={`wc-slot-team ${bWon ? 'winner' : aWon ? 'loser' : ''}`}>
-                                {m.teamB ? `${m.teamB.flag} ${m.teamB.code}` : '— A definir'}
+                                {m.teamB ? (
+                                  <>
+                                    <CountryFlag code={m.teamB.code} size={18} />
+                                    <span>{m.teamB.code}</span>
+                                    <span style={{ opacity: 0.65, fontSize: 10 }}>{m.teamB.rating}</span>
+                                  </>
+                                ) : (
+                                  '— A definir'
+                                )}
                               </span>
                               <span className="wc-slot-score">{m.scoreB !== null ? m.scoreB : ''}</span>
                             </div>
@@ -295,8 +321,17 @@ export function WorldCupMode({
                     setSelectedCountry(c)
                   }}
                 >
-                  <span className="wc-country-flag">{c.flag}</span>
+                  <CountryFlag code={c.code} size={38} />
                   <span className="wc-country-name">{c.name}</span>
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 800,
+                      color: c.rating >= 90 ? '#fde047' : c.rating >= 85 ? '#38bdf8' : c.rating >= 78 ? '#cbd5e1' : '#94a3b8',
+                    }}
+                  >
+                    OVR {c.rating}
+                  </span>
                   <span
                     className="wc-kit-bar"
                     style={{ background: `linear-gradient(90deg, ${c.primary} 50%, ${c.secondary} 50%)` }}

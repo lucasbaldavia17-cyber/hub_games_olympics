@@ -82,25 +82,6 @@ export const WORLD_CUP_DISCIPLINES: Array<{
   },
 ]
 
-const TEAM_STRENGTH: Record<string, number> = {
-  BRA: 92,
-  ARG: 91,
-  FRA: 92,
-  GER: 88,
-  ESP: 90,
-  POR: 87,
-  NED: 87,
-  ITA: 86,
-  GBR: 86,
-  URU: 85,
-  CRO: 84,
-  USA: 80,
-  JPN: 79,
-  SWE: 78,
-  JAM: 73,
-  KEN: 70,
-}
-
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr]
   for (let i = copy.length - 1; i > 0; i--) {
@@ -127,6 +108,23 @@ export function getDisciplineLabel(d: WorldCupSingleDiscipline): string {
 
 export function getDifficultyForRound(roundIndex: number): number {
   return WORLD_CUP_ROUNDS[Math.max(0, Math.min(3, roundIndex))].difficulty
+}
+
+/**
+ * Dificuldade real da partida: 75% baseada na força real (OVR) da seleção rival
+ * + 25% do peso da fase do mata-mata!
+ */
+export function getMatchDifficulty(rival: Country, roundIndex: number): number {
+  const normalizedRating = Math.max(0.08, Math.min(0.96, (rival.rating - 66) / 30))
+  const stageAdd = [0, 0.05, 0.1, 0.16][Math.max(0, Math.min(3, roundIndex))] ?? 0
+  return Math.max(0.24, Math.min(0.99, normalizedRating * 0.84 + stageAdd))
+}
+
+export function getDifficultyLabel(difficulty: number): { label: string; color: string } {
+  if (difficulty >= 0.86) return { label: 'Lendário 🔥', color: '#f87171' }
+  if (difficulty >= 0.72) return { label: 'Difícil', color: '#fb923c' }
+  if (difficulty >= 0.54) return { label: 'Equilibrado', color: '#38bdf8' }
+  return { label: 'Acessível', color: '#4ade80' }
 }
 
 export function createWorldCupTournament(
@@ -208,16 +206,19 @@ export function getPlayerCurrentMatch(
   return { match, rival }
 }
 
-function simulateAiMatch(teamA: Country, teamB: Country): { scoreA: number; scoreB: number; winner: Country } {
-  const sA = (TEAM_STRENGTH[teamA.code] ?? 80) + Math.random() * 24
-  const sB = (TEAM_STRENGTH[teamB.code] ?? 80) + Math.random() * 24
-  let scoreA = Math.max(0, Math.round((sA - 65) / 14 + Math.random() * 2.1))
-  let scoreB = Math.max(0, Math.round((sB - 65) / 14 + Math.random() * 2.1))
-  if (scoreA === scoreB) {
-    if (sA >= sB) scoreA += 1
-    else scoreB += 1
-  }
-  return { scoreA, scoreB, winner: scoreA > scoreB ? teamA : teamB }
+export function simulateAiMatch(teamA: Country, teamB: Country): { scoreA: number; scoreB: number; winner: Country } {
+  const diff = teamA.rating - teamB.rating
+  // Probabilidade logística realista baseada na diferença de OVR
+  const probA = 1 / (1 + Math.exp(-diff / 7.5))
+  const aWins = Math.random() < probA
+
+  const favMargin = Math.max(0, Math.abs(diff))
+  const baseGoalsWin = Math.min(5, Math.max(1, Math.round(1 + favMargin / 11 + Math.random() * 1.9)))
+  const baseGoalsLose = Math.min(baseGoalsWin - 1, Math.max(0, Math.round(Math.random() * (favMargin > 12 ? 1.1 : 1.8))))
+
+  const scoreA = aWins ? baseGoalsWin : baseGoalsLose
+  const scoreB = aWins ? baseGoalsLose : baseGoalsWin
+  return { scoreA, scoreB, winner: aWins ? teamA : teamB }
 }
 
 export function advanceWorldCupAfterPlayerMatch(
