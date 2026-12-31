@@ -516,22 +516,22 @@ export function VolleyChallengeMode({
   }, [country.code, country.primary, country.secondary, finishGame, spawnNextCross])
 
   return (
-    <div className="oh-event-screen">
+    <div className="oh-full-game">
       <canvas
         ref={canvasRef}
-        className="oh-event-canvas"
+        className="oh-full-canvas"
         style={{ touchAction: 'none', cursor: phase === 'cross' ? 'crosshair' : 'default' }}
         onPointerDown={handlePointerDown}
       />
 
       <div className="oh-event-header-float">
         <div className="oh-event-left oh-pointer">
-          <button className="oh-back-btn oh-glass" onClick={onBackToFootball}>
+          <button className="oh-btn-ghost oh-glass" onClick={onBackToFootball} style={{ padding: '7px 12px', fontSize: 12 }}>
             <ArrowLeft size={16} /> <span className="oh-btn-label">Futebol</span>
           </button>
         </div>
 
-        <div className="oh-event-targets oh-gk-stats oh-glass">
+        <div className="oh-gk-stats oh-glass">
           <span className="oh-target-pill">Bola <strong>{ballIndex}/{TOTAL_BALLS}</strong></span>
           <span className="oh-target-pill">Gols <strong>{goals}</strong></span>
           <span className="oh-target-pill" style={{ color: '#fde047' }}>Combo <strong>×{Math.max(1, combo)}</strong></span>

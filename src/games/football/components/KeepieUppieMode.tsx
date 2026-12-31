@@ -433,22 +433,22 @@ export function KeepieUppieMode({
   }, [country.code, country.primary, country.secondary, onFinishScore])
 
   return (
-    <div className="oh-event-screen">
+    <div className="oh-full-game">
       <canvas
         ref={canvasRef}
-        className="oh-event-canvas"
+        className="oh-full-canvas"
         style={{ touchAction: 'none', cursor: 'pointer' }}
         onPointerDown={handlePointerDown}
       />
 
       <div className="oh-event-header-float">
         <div className="oh-event-left oh-pointer">
-          <button className="oh-back-btn oh-glass" onClick={onBackToFootball}>
+          <button className="oh-btn-ghost oh-glass" onClick={onBackToFootball} style={{ padding: '7px 12px', fontSize: 12 }}>
             <ArrowLeft size={16} /> <span className="oh-btn-label">Futebol</span>
           </button>
         </div>
 
-        <div className="oh-event-targets oh-gk-stats oh-glass">
+        <div className="oh-gk-stats oh-glass">
           <span className="oh-target-pill">Toques <strong>{touches}</strong></span>
           <span className="oh-target-pill" style={{ color: '#fde047' }}>Combo <strong>×{combo}</strong></span>
           <span className="oh-target-pill" style={{ color: '#4ade80' }}><strong>{score}</strong></span>

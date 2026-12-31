@@ -330,7 +330,7 @@ export function PenaltyShootoutMode({
       st.gloveTilt = Math.max(-0.45, Math.min(0.45, (world.x - st.gloveX) * 0.25))
       st.gloveX = world.x
       st.gloveY = world.y
-      e.currentTarget.setPointerCapture(e.pointerId)
+      try { e.currentTarget.setPointerCapture(e.pointerId) } catch {}
     }
   }
 
@@ -818,10 +818,10 @@ export function PenaltyShootoutMode({
   )
 
   return (
-    <div className="oh-event-screen">
+    <div className="oh-full-game">
       <canvas
         ref={canvasRef}
-        className="oh-event-canvas"
+        className="oh-full-canvas"
         style={{ touchAction: 'none', cursor: phase === 'kick_aim' || phase === 'kick_power' ? 'crosshair' : 'pointer' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -829,12 +829,12 @@ export function PenaltyShootoutMode({
 
       <div className="oh-event-header-float">
         <div className="oh-event-left oh-pointer">
-          <button className="oh-back-btn oh-glass" onClick={onBackToFootball}>
+          <button className="oh-btn-ghost oh-glass" onClick={onBackToFootball} style={{ padding: '7px 12px', fontSize: 12 }}>
             <ArrowLeft size={16} /> <span className="oh-btn-label">Futebol</span>
           </button>
         </div>
 
-        <div className="oh-event-targets oh-gk-stats oh-glass" style={{ display: 'inline-flex', gap: 10 }}>
+        <div className="oh-gk-stats oh-glass" style={{ display: 'inline-flex', gap: 10 }}>
           <span className="oh-target-pill" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
             {country.flag} {renderDots(myResults)}
           </span>
