@@ -1461,7 +1461,7 @@ function drawClassicOverlays(ctx: CanvasRenderingContext2D, state: RenderContext
     ctx.fillRect(fillX, barY + 3, Math.abs(markerX - center), barH - 6)
     drawBarCursor(ctx, markerX, barY + barH * 0.5, profile.color)
 
-    // Linha curva 3D em tempo real mostrando o efeito que a bola vai fazer (substitui o dial de contato!)
+    // Linha curva 3D sutil mostrando apenas a saída inicial e o efeito (sem entregar o destino!)
     const preview3d = simulatePreviewCurve(
       kickType,
       classic.aimValue,
@@ -1475,59 +1475,63 @@ function drawClassicOverlays(ctx: CanvasRenderingContext2D, state: RenderContext
       .filter((p) => p.visible)
 
     if (pts.length >= 2) {
-      ctx.save()
-      // Brilho externo suave da trajetória
-      ctx.strokeStyle = profile.color
-      ctx.lineWidth = 8
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-      ctx.globalAlpha = 0.24
-      ctx.beginPath()
-      ctx.moveTo(pts[0].x, pts[0].y)
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
-      ctx.stroke()
-
-      // Linha tracejada animada indicando a direção e curva do chute
-      ctx.lineWidth = 3.5
-      ctx.globalAlpha = 0.95
-      ctx.setLineDash([9, 6])
-      ctx.lineDashOffset = -time * 32
-      ctx.beginPath()
-      ctx.moveTo(pts[0].x, pts[0].y)
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
-      ctx.stroke()
-      ctx.setLineDash([])
-
-      // Pontos de guia que diminuem em perspectiva
-      for (let i = 2; i < pts.length - 1; i += 2) {
-        const ratio = 1 - i / pts.length
-        ctx.fillStyle = profile.color
-        ctx.globalAlpha = 0.4 + ratio * 0.5
-        ctx.beginPath()
-        ctx.arc(pts[i].x, pts[i].y, 2 + ratio * 3.5, 0, Math.PI * 2)
-        ctx.fill()
-      }
-
-      // Seta direcional na ponta da curva
-      const last = pts[pts.length - 1]
-      const prev = pts[Math.max(0, pts.length - 2)]
-      const ang = Math.atan2(last.y - prev.y, last.x - prev.x)
-      ctx.globalAlpha = 1
-      ctx.translate(last.x, last.y)
-      ctx.rotate(ang)
-      ctx.fillStyle = profile.color
-      ctx.strokeStyle = '#ffffff'
-      ctx.lineWidth = 1.6
-      ctx.beginPath()
-      ctx.moveTo(11, 0)
-      ctx.lineTo(-7, -7)
-      ctx.lineTo(-3, 0)
-      ctx.lineTo(-7, 7)
-      ctx.closePath()
-      ctx.fill()
-      ctx.stroke()
-      ctx.restore()
+      drawSubtleCurveHint(ctx, pts, profile.color, time)
     }
+  }
+
+  ctx.restore()
+}
+
+function drawSubtleCurveHint(
+  ctx: CanvasRenderingContext2D,
+  pts: Array<{ x: number; y: number }>,
+  color: string,
+  time: number
+): void {
+  if (pts.length < 2) return
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  const segCount = pts.length - 1
+  for (let i = 0; i < segCount; i++) {
+    const p0 = pts[i]
+    const p1 = pts[i + 1]
+    const progress = i / segCount
+    const fade = Math.pow(1 - progress, 1.65)
+
+    // Halo muito suave
+    ctx.strokeStyle = color
+    ctx.lineWidth = 4.5 * (1 - progress * 0.65)
+    ctx.globalAlpha = 0.14 * fade
+    ctx.beginPath()
+    ctx.moveTo(p0.x, p0.y)
+    ctx.lineTo(p1.x, p1.y)
+    ctx.stroke()
+
+    // Linha principal fina e afunilada que dissolve no ar
+    ctx.lineWidth = Math.max(0.8, 2.6 * (1 - progress * 0.72))
+    ctx.globalAlpha = 0.56 * fade
+    ctx.beginPath()
+    ctx.moveTo(p0.x, p0.y)
+    ctx.lineTo(p1.x, p1.y)
+    ctx.stroke()
+  }
+
+  // 3 micro-pulsos translúcidos deslizando pelo arco para sugerir direção e curva
+  for (let k = 0; k < 3; k++) {
+    const u = (time * 0.85 + k / 3) % 1
+    const exactIdx = u * segCount
+    const idx = Math.min(segCount - 1, Math.floor(exactIdx))
+    const frac = exactIdx - idx
+    const px = pts[idx].x + (pts[idx + 1].x - pts[idx].x) * frac
+    const py = pts[idx].y + (pts[idx + 1].y - pts[idx].y) * frac
+    const radius = Math.max(0.9, 2.6 * (1 - u * 0.6))
+    ctx.fillStyle = color
+    ctx.globalAlpha = Math.sin(u * Math.PI) * 0.52
+    ctx.beginPath()
+    ctx.arc(px, py, radius, 0, Math.PI * 2)
+    ctx.fill()
   }
 
   ctx.restore()
@@ -1583,29 +1587,9 @@ function drawSwipeOverlays(ctx: CanvasRenderingContext2D, state: RenderContextSt
     return
   }
 
-  // Prévia curva da trajetória inicial (sem mostrar vento)
+  // Prévia sutil da saída inicial da bola (sem entregar vento ou ponto final)
   if (swipe.points.length >= 2) {
-    ctx.strokeStyle = profile.color
-    ctx.lineWidth = 4
-    ctx.setLineDash([7, 7])
-    ctx.beginPath()
-    ctx.moveTo(swipe.points[0].x, swipe.points[0].y)
-    for (let i = 1; i < swipe.points.length; i++) {
-      ctx.lineTo(swipe.points[i].x, swipe.points[i].y)
-    }
-    ctx.stroke()
-    ctx.setLineDash([])
-
-    // Pontos de destaque
-    for (let i = 2; i < swipe.points.length; i += 2) {
-      const ratio = 1 - i / swipe.points.length
-      ctx.fillStyle = profile.color
-      ctx.globalAlpha = 0.35 + ratio * 0.55
-      ctx.beginPath()
-      ctx.arc(swipe.points[i].x, swipe.points[i].y, 4.5 * ratio + 2, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.globalAlpha = 1
+    drawSubtleCurveHint(ctx, swipe.points, profile.color, time)
   }
 
   // Badge flutuante de força e curva junto ao dedo/cursor

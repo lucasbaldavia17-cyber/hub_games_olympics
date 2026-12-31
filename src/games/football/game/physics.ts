@@ -984,10 +984,11 @@ export function simulatePreviewCurve(
   }
 
   const pts: Vec3[] = [{ ...sim.pos }]
-  const step = 0.025
-  const maxSteps = kickType === 'chip' || situation === 'cross' ? 34 : 24
+  const maxTravelZ = Math.max(4.5, Math.min(8.2, ballStart.z * 0.36))
+  const step = 0.016
+  const maxSteps = 28
   for (let i = 0; i < maxSteps; i++) {
-    if (sim.pos.z <= 0.2) break
+    if (sim.pos.z <= 2.5 || ballStart.z - sim.pos.z >= maxTravelZ) break
     const spd = Math.hypot(sim.vel.x, sim.vel.y, sim.vel.z)
     const drag = AIR_DRAG * spd
     const mag = getMagnusAccel(sim)
@@ -998,7 +999,7 @@ export function simulatePreviewCurve(
     sim.pos.y = Math.max(BALL_RADIUS, sim.pos.y + sim.vel.y * step)
     sim.pos.z += sim.vel.z * step
     sim.time += step
-    if (i % 2 === 0) pts.push({ ...sim.pos })
+    pts.push({ ...sim.pos })
   }
   return pts
 }
