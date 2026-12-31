@@ -178,10 +178,10 @@ export interface TableBall {
 }
 
 export interface ButtonSoccerEvents {
-  onCapHit?: (intensity: number) => void
-  onBallHit?: (intensity: number) => void
-  onWallHit?: (intensity: number) => void
-  onPostHit?: (intensity: number) => void
+  onCapHit?: (intensity: number, x: number, y: number) => void
+  onBallHit?: (intensity: number, x: number, y: number) => void
+  onWallHit?: (intensity: number, x: number, y: number) => void
+  onPostHit?: (intensity: number, x: number, y: number) => void
   onGoal?: (scoredBy: 'player' | 'ai') => void
   onOrbCollect?: (orb: ButtonSoccerOrb) => void
 }
@@ -307,14 +307,23 @@ export function stepButtonSoccer(
   const h = dt / substeps
   const capDamp = Math.pow(0.24, h)
   const ballDamp = Math.pow(0.38, h)
+  const lowSpdBrake = Math.pow(0.08, h)
   const goalTop = PITCH_H * 0.5 - GOAL_HALF_H
   const goalBot = PITCH_H * 0.5 + GOAL_HALF_H
 
   let scoredBy: 'player' | 'ai' | null = null
   let hitCapMax = 0
+  let hitCapX = 0
+  let hitCapY = 0
   let hitBallMax = 0
+  let hitBallX = 0
+  let hitBallY = 0
   let hitWallMax = 0
+  let hitWallX = 0
+  let hitWallY = 0
   let hitPostMax = 0
+  let hitPostX = 0
+  let hitPostY = 0
   let collectedOrbEvent: ButtonSoccerOrb | null = null
 
   for (let s = 0; s < substeps; s++) {
@@ -336,19 +345,34 @@ export function stepButtonSoccer(
       c.y += c.vy * h
       c.vx *= capDamp
       c.vy *= capDamp
+      const cSpd = Math.hypot(c.vx, c.vy)
+      if (cSpd > 0 && cSpd < 55) {
+        c.vx *= lowSpdBrake
+        c.vy *= lowSpdBrake
+      }
     }
     ball.x += ball.vx * h
     ball.y += ball.vy * h
     ball.vx *= ballDamp
     ball.vy *= ballDamp
-    ball.rot += Math.hypot(ball.vx, ball.vy) * h * 0.055
+    const bSpdNow = Math.hypot(ball.vx, ball.vy)
+    if (bSpdNow > 0 && bSpdNow < 55) {
+      ball.vx *= lowSpdBrake
+      ball.vy *= lowSpdBrake
+    }
+    ball.rot += bSpdNow * h * 0.055
 
     // 2. Colisão botão-botão
     for (let i = 0; i < caps.length; i++) {
       for (let j = i + 1; j < caps.length; j++) {
         const hit = resolveCircleCollision(caps[i], caps[j], 0.86)
         if (hit > 0) {
-          if (hit > hitCapMax) hitCapMax = hit
+          if (hit > hitCapMax) {
+            hitCapMax = hit
+            const totalR = caps[i].radius + caps[j].radius || 1
+            hitCapX = caps[i].x + ((caps[j].x - caps[i].x) * caps[i].radius) / totalR
+            hitCapY = caps[i].y + ((caps[j].y - caps[i].y) * caps[i].radius) / totalR
+          }
           if (
             powerRuntime &&
             powerRuntime.power === 'freeze' &&
@@ -375,7 +399,12 @@ export function stepButtonSoccer(
       const rest = isTurboShooter ? 1.15 : 0.92
       const hit = resolveCircleCollision(c, ball, rest)
       if (hit > 0) {
-        if (hit > hitBallMax) hitBallMax = hit
+        if (hit > hitBallMax) {
+          hitBallMax = hit
+          const totalR = c.radius + ball.radius || 1
+          hitBallX = c.x + ((ball.x - c.x) * c.radius) / totalR
+          hitBallY = c.y + ((ball.y - c.y) * c.radius) / totalR
+        }
         if (isTurboShooter && powerRuntime) {
           powerRuntime.turboBoosted = true
         }
@@ -416,36 +445,71 @@ export function stepButtonSoccer(
     for (const c of caps) {
       if (c.y - c.radius < 0) {
         c.y = c.radius
-        hitWallMax = Math.max(hitWallMax, Math.abs(c.vy) / 700)
-        c.vy = Math.abs(c.vy) * 0.82
+        const intens = Math.abs(c.vy) / 700
+        if (intens > hitWallMax) {
+          hitWallMax = intens
+          hitWallX = c.x
+          hitWallY = 0
+        }
+        c.vy = Math.abs(c.vy) * 0.88
       } else if (c.y + c.radius > PITCH_H) {
         c.y = PITCH_H - c.radius
-        hitWallMax = Math.max(hitWallMax, Math.abs(c.vy) / 700)
-        c.vy = -Math.abs(c.vy) * 0.82
+        const intens = Math.abs(c.vy) / 700
+        if (intens > hitWallMax) {
+          hitWallMax = intens
+          hitWallX = c.x
+          hitWallY = PITCH_H
+        }
+        c.vy = -Math.abs(c.vy) * 0.88
       }
       if (c.x - c.radius < 0) {
         c.x = c.radius
-        hitWallMax = Math.max(hitWallMax, Math.abs(c.vx) / 700)
-        c.vx = Math.abs(c.vx) * 0.82
+        const intens = Math.abs(c.vx) / 700
+        if (intens > hitWallMax) {
+          hitWallMax = intens
+          hitWallX = 0
+          hitWallY = c.y
+        }
+        c.vx = Math.abs(c.vx) * 0.88
       } else if (c.x + c.radius > PITCH_W) {
         c.x = PITCH_W - c.radius
-        hitWallMax = Math.max(hitWallMax, Math.abs(c.vx) / 700)
-        c.vx = -Math.abs(c.vx) * 0.82
+        const intens = Math.abs(c.vx) / 700
+        if (intens > hitWallMax) {
+          hitWallMax = intens
+          hitWallX = PITCH_W
+          hitWallY = c.y
+        }
+        c.vx = -Math.abs(c.vx) * 0.88
       }
       for (const p of POSTS) {
-        hitPostMax = Math.max(hitPostMax, resolveStaticPost(c, p, 0.78))
+        const ph = resolveStaticPost(c, p, 0.78)
+        if (ph > hitPostMax) {
+          hitPostMax = ph
+          hitPostX = p.x
+          hitPostY = p.y
+        }
       }
     }
 
     // 5. Paredes + traves + rede para a bola
     if (ball.y - ball.radius < 0) {
       ball.y = ball.radius
-      hitWallMax = Math.max(hitWallMax, Math.abs(ball.vy) / 700)
-      ball.vy = Math.abs(ball.vy) * 0.86
+      const intens = Math.abs(ball.vy) / 700
+      if (intens > hitWallMax) {
+        hitWallMax = intens
+        hitWallX = ball.x
+        hitWallY = 0
+      }
+      ball.vy = Math.abs(ball.vy) * 0.90
     } else if (ball.y + ball.radius > PITCH_H) {
       ball.y = PITCH_H - ball.radius
-      hitWallMax = Math.max(hitWallMax, Math.abs(ball.vy) / 700)
-      ball.vy = -Math.abs(ball.vy) * 0.86
+      const intens = Math.abs(ball.vy) / 700
+      if (intens > hitWallMax) {
+        hitWallMax = intens
+        hitWallX = ball.x
+        hitWallY = PITCH_H
+      }
+      ball.vy = -Math.abs(ball.vy) * 0.90
     }
 
     const inGoalMouthY = ball.y > goalTop + ball.radius * 0.25 && ball.y < goalBot - ball.radius * 0.25
@@ -453,12 +517,22 @@ export function stepButtonSoccer(
     if (!inGoalMouthY) {
       if (ball.x - ball.radius < 0 && ball.x > -GOAL_DEPTH * 0.4) {
         ball.x = ball.radius
-        hitWallMax = Math.max(hitWallMax, Math.abs(ball.vx) / 700)
-        ball.vx = Math.abs(ball.vx) * 0.86
+        const intens = Math.abs(ball.vx) / 700
+        if (intens > hitWallMax) {
+          hitWallMax = intens
+          hitWallX = 0
+          hitWallY = ball.y
+        }
+        ball.vx = Math.abs(ball.vx) * 0.90
       } else if (ball.x + ball.radius > PITCH_W && ball.x < PITCH_W + GOAL_DEPTH * 0.4) {
         ball.x = PITCH_W - ball.radius
-        hitWallMax = Math.max(hitWallMax, Math.abs(ball.vx) / 700)
-        ball.vx = -Math.abs(ball.vx) * 0.86
+        const intens = Math.abs(ball.vx) / 700
+        if (intens > hitWallMax) {
+          hitWallMax = intens
+          hitWallX = PITCH_W
+          hitWallY = ball.y
+        }
+        ball.vx = -Math.abs(ball.vx) * 0.90
       }
     }
 
@@ -483,7 +557,12 @@ export function stepButtonSoccer(
     }
 
     for (const p of POSTS) {
-      hitPostMax = Math.max(hitPostMax, resolveStaticPost(ball, p, 0.9))
+      const ph = resolveStaticPost(ball, p, 0.9)
+      if (ph > hitPostMax) {
+        hitPostMax = ph
+        hitPostX = p.x
+        hitPostY = p.y
+      }
     }
 
     // 6. Detecção de gol
@@ -496,17 +575,17 @@ export function stepButtonSoccer(
     }
   }
 
-  if (hitCapMax > 0.08) events.onCapHit?.(hitCapMax)
-  if (hitBallMax > 0.08) events.onBallHit?.(hitBallMax)
-  if (hitWallMax > 0.12) events.onWallHit?.(hitWallMax)
-  if (hitPostMax > 0.12) events.onPostHit?.(hitPostMax)
+  if (hitCapMax > 0.08) events.onCapHit?.(hitCapMax, hitCapX, hitCapY)
+  if (hitBallMax > 0.08) events.onBallHit?.(hitBallMax, hitBallX, hitBallY)
+  if (hitWallMax > 0.12) events.onWallHit?.(hitWallMax, hitWallX, hitWallY)
+  if (hitPostMax > 0.12) events.onPostHit?.(hitPostMax, hitPostX, hitPostY)
   if (collectedOrbEvent) events.onOrbCollect?.(collectedOrbEvent)
   if (scoredBy) events.onGoal?.(scoredBy)
 
   let isSettled = true
   for (const c of caps) {
     const spd = Math.hypot(c.vx, c.vy)
-    if (spd < 8) {
+    if (spd < 16) {
       c.vx = 0
       c.vy = 0
     } else {
@@ -514,7 +593,7 @@ export function stepButtonSoccer(
     }
   }
   const bSpd = Math.hypot(ball.vx, ball.vy)
-  if (bSpd < 8) {
+  if (bSpd < 16) {
     ball.vx = 0
     ball.vy = 0
   } else {

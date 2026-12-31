@@ -177,6 +177,7 @@ export function stepButtonSoccerSim(
   const h = dt / substeps
   const capDamp = Math.pow(0.24, h)
   const ballDamp = Math.pow(0.38, h)
+  const lowSpdBrake = Math.pow(0.08, h)
   const goalTop = PITCH_H * 0.5 - GOAL_HALF_H
   const goalBot = PITCH_H * 0.5 + GOAL_HALF_H
 
@@ -199,12 +200,22 @@ export function stepButtonSoccerSim(
       c.y += c.vy * h
       c.vx *= capDamp
       c.vy *= capDamp
+      const cSpd = Math.hypot(c.vx, c.vy)
+      if (cSpd > 0 && cSpd < 55) {
+        c.vx *= lowSpdBrake
+        c.vy *= lowSpdBrake
+      }
     }
     ball.x += ball.vx * h
     ball.y += ball.vy * h
     ball.vx *= ballDamp
     ball.vy *= ballDamp
-    ball.rot += Math.hypot(ball.vx, ball.vy) * h * 0.055
+    const bSpdNow = Math.hypot(ball.vx, ball.vy)
+    if (bSpdNow > 0 && bSpdNow < 55) {
+      ball.vx *= lowSpdBrake
+      ball.vy *= lowSpdBrake
+    }
+    ball.rot += bSpdNow * h * 0.055
 
     for (let i = 0; i < caps.length; i++) {
       for (let j = i + 1; j < caps.length; j++) {
@@ -260,27 +271,27 @@ export function stepButtonSoccerSim(
     for (const c of caps) {
       if (c.y - c.radius < 0) {
         c.y = c.radius
-        c.vy = Math.abs(c.vy) * 0.82
+        c.vy = Math.abs(c.vy) * 0.88
       } else if (c.y + c.radius > PITCH_H) {
         c.y = PITCH_H - c.radius
-        c.vy = -Math.abs(c.vy) * 0.82
+        c.vy = -Math.abs(c.vy) * 0.88
       }
       if (c.x - c.radius < 0) {
         c.x = c.radius
-        c.vx = Math.abs(c.vx) * 0.82
+        c.vx = Math.abs(c.vx) * 0.88
       } else if (c.x + c.radius > PITCH_W) {
         c.x = PITCH_W - c.radius
-        c.vx = -Math.abs(c.vx) * 0.82
+        c.vx = -Math.abs(c.vx) * 0.88
       }
       for (const p of POSTS) resolveStaticPost(c, p, 0.78)
     }
 
     if (ball.y - ball.radius < 0) {
       ball.y = ball.radius
-      ball.vy = Math.abs(ball.vy) * 0.86
+      ball.vy = Math.abs(ball.vy) * 0.90
     } else if (ball.y + ball.radius > PITCH_H) {
       ball.y = PITCH_H - ball.radius
-      ball.vy = -Math.abs(ball.vy) * 0.86
+      ball.vy = -Math.abs(ball.vy) * 0.90
     }
 
     const inGoalMouthY = ball.y > goalTop + ball.radius * 0.25 && ball.y < goalBot - ball.radius * 0.25
@@ -288,10 +299,10 @@ export function stepButtonSoccerSim(
     if (!inGoalMouthY) {
       if (ball.x - ball.radius < 0 && ball.x > -GOAL_DEPTH * 0.4) {
         ball.x = ball.radius
-        ball.vx = Math.abs(ball.vx) * 0.86
+        ball.vx = Math.abs(ball.vx) * 0.90
       } else if (ball.x + ball.radius > PITCH_W && ball.x < PITCH_W + GOAL_DEPTH * 0.4) {
         ball.x = PITCH_W - ball.radius
-        ball.vx = -Math.abs(ball.vx) * 0.86
+        ball.vx = -Math.abs(ball.vx) * 0.90
       }
     }
 
@@ -327,14 +338,14 @@ export function stepButtonSoccerSim(
 
   let isSettled = true
   for (const c of caps) {
-    if (Math.hypot(c.vx, c.vy) < 8) {
+    if (Math.hypot(c.vx, c.vy) < 16) {
       c.vx = 0
       c.vy = 0
     } else {
       isSettled = false
     }
   }
-  if (Math.hypot(ball.vx, ball.vy) < 8) {
+  if (Math.hypot(ball.vx, ball.vy) < 16) {
     ball.vx = 0
     ball.vy = 0
   } else {

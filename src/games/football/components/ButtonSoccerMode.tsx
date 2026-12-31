@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, RotateCcw, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { soundEngine } from '../game/audio'
-import { drawOlympicSoccerBall } from '../game/ballRenderer'
 import {
   applyShotPower,
   BUTTON_SOCCER_POWERS,
@@ -10,13 +9,11 @@ import {
   createKickoffBoard,
   createPowerRuntime,
   GOAL_DEPTH,
-  GOAL_HALF_H,
   MAX_POWER_CHARGES,
   MAX_PULL_DIST,
   MAX_SHOT_SPEED,
   PITCH_H,
   PITCH_W,
-  POST_RADIUS_2D,
   resolveFrozenCapAfterShot,
   restoreCapSizes,
   spawnMidfieldOrb,
@@ -28,12 +25,18 @@ import {
   type CapPiece,
   type TableBall,
 } from '../game/buttonSoccerPhysics'
-import { getJerseyTextColor } from '../game/playerRenderer'
+import {
+  drawButtonSoccerTable,
+  drawProButtonCap,
+  drawProPowerOrb,
+  drawProSlingshotAim,
+  drawProTableBall,
+} from '../game/buttonSoccerRenderer'
+import { ButtonSoccerVfxSystem } from '../game/buttonSoccerVfx'
 import { CountryFlag } from '../../../shared/CountryFlag'
 import { COUNTRIES } from '../../../shared/countries'
 import {
   drawParticles2D,
-  spawnBurst,
   spawnConfetti2D,
   updateParticles,
   type StageParticle,
@@ -129,10 +132,19 @@ export function ButtonSoccerMode({
     dragCurrX: 0,
     dragCurrY: 0,
     aiThinkTimer: 0,
+    aiThinkDuration: 0.45,
     aiPlanned: null as { capId: string; vx: number; vy: number; power: ButtonSoccerPower | null } | null,
     goalPauseTimer: 0,
     goalScoredThisTurn: null as 'player' | 'ai' | null,
     shake: 0,
+    netShakeLeft: 0,
+    netShakeRight: 0,
+    postFlash: 0,
+    goalFlash: 0,
+    goalFlashColor: '#fde047',
+    lastWallCalloutAt: 0,
+    vfx: new ButtonSoccerVfxSystem(),
+    capTrails: {} as Record<string, Array<{ x: number; y: number }>>,
     particles: [] as StageParticle[],
     trail: [] as Array<{ x: number; y: number }>,
     tf: { rotated: false, ox: 0, oy: 0, scale: 1 } as BoardTransform,
@@ -194,12 +206,17 @@ export function ButtonSoccerMode({
     st.caps = board.caps
     st.ball = board.ball
     st.trail = []
+    st.capTrails = {}
     st.dragCapId = null
     st.aiPlanned = null
     st.activeRuntime = null
     st.frozenCapId = null
     st.frozenForTeam = null
     st.goalScoredThisTurn = null
+    st.netShakeLeft = 0
+    st.netShakeRight = 0
+    st.postFlash = 0
+    st.goalFlash = 0
     st.selectedPower = null
     setSelectedPower(null)
     st.turn = nextTurn
@@ -208,7 +225,8 @@ export function ButtonSoccerMode({
       st.phase = 'aim'
       setPhase('aim')
     } else {
-      st.aiThinkTimer = 0.7
+      st.aiThinkDuration = 0.45
+      st.aiThinkTimer = 0.45
       const move = chooseAiMove(st.caps, st.ball, aiDifficulty)
       st.aiPlanned = { ...move, power: pickAiPower(st) }
       st.phase = 'ai_think'
@@ -230,6 +248,8 @@ export function ButtonSoccerMode({
     st.aiPowers = createInitialPowerCounts()
     st.orb = null
     st.particles = []
+    st.vfx.clear()
+    st.capTrails = {}
     setPlayerPowers({ ...st.playerPowers })
     setPlayerGoals(0)
     setAiGoals(0)
@@ -350,6 +370,11 @@ export function ButtonSoccerMode({
       const st = stRef.current
       st.time += dt
       st.shake = Math.max(0, st.shake - dt * 24)
+      st.netShakeLeft = Math.max(0, st.netShakeLeft - dt * 1.4)
+      st.netShakeRight = Math.max(0, st.netShakeRight - dt * 1.4)
+      st.postFlash = Math.max(0, st.postFlash - dt * 2.8)
+      st.goalFlash = Math.max(0, st.goalFlash - dt * 1.2)
+      st.vfx.update(dt)
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const w = canvas.clientWidth || window.innerWidth
@@ -397,27 +422,41 @@ export function ButtonSoccerMode({
           st.caps,
           st.ball,
           {
-            onCapHit: (intensity) => {
+            onCapHit: (intensity, x, y) => {
+              st.vfx.emitCapCollision(x, y, intensity)
               if (st.time - st.lastHitSoundAt > 0.05) {
                 st.lastHitSoundAt = st.time
                 soundEngine.playTick(320 + intensity * 280)
               }
             },
-            onBallHit: (intensity) => {
+            onBallHit: (intensity, x, y) => {
+              const pow = st.activeRuntime?.power ?? null
+              st.vfx.emitBallStrike(x, y, intensity, pow)
+              if (pow === 'turbo' && intensity > 0.35) {
+                st.vfx.spawnCallout(x, y, '💥 TURBO!', '#fb923c')
+              }
               if (st.time - st.lastHitSoundAt > 0.04) {
                 st.lastHitSoundAt = st.time
                 soundEngine.playSave(intensity * 0.65)
               }
             },
-            onWallHit: (intensity) => {
+            onWallHit: (intensity, x, y) => {
+              st.vfx.emitWallBounce(x, y, intensity)
+              if (intensity > 0.55 && st.time - st.lastWallCalloutAt > 0.85) {
+                st.lastWallCalloutAt = st.time
+                st.vfx.spawnCallout(x, y, '⚡ TABELA!', '#fde047')
+              }
               if (st.time - st.lastHitSoundAt > 0.06) {
                 st.lastHitSoundAt = st.time
                 soundEngine.playWallHit(intensity * 0.48)
               }
             },
-            onPostHit: (intensity) => {
+            onPostHit: (intensity, x, y) => {
+              st.vfx.emitPostClang(x, y)
+              st.postFlash = 1
+              st.vfx.spawnCallout(x, y, '🔔 TRAVE!', '#f8fafc')
               soundEngine.playPostClang(Math.min(1, intensity))
-              st.shake = 5
+              st.shake = 6
             },
             onOrbCollect: (orb) => {
               const meta = getPowerMeta(orb.power)
@@ -426,8 +465,8 @@ export function ButtonSoccerMode({
               bag[orb.power] = Math.min(MAX_POWER_CHARGES, bag[orb.power] + 1)
               if (collector === 'player') setPlayerPowers({ ...st.playerPowers })
               st.orb = null
-              const sp = boardToScreen(orb.x, orb.y, tf)
-              spawnBurst(st.particles, sp.x, sp.y, 18, meta?.color ?? '#fde047', { speed: 170 })
+              st.vfx.emitOrbPickup(orb.x, orb.y, meta?.color ?? '#fde047')
+              st.vfx.spawnCallout(orb.x, orb.y, '⭐ PODER!', meta?.color ?? '#fde047')
               soundEngine.playTacticalChime()
               if (meta) {
                 showPowerToast(
@@ -439,11 +478,15 @@ export function ButtonSoccerMode({
             onGoal: (scoredBy) => {
               st.goalScoredThisTurn = scoredBy
               const bp = boardToScreen(st.ball.x, st.ball.y, tf)
-              st.shake = 10
+              st.shake = 11
+              st.goalFlash = 1
               soundEngine.playNetSwish()
               if (scoredBy === 'player') {
                 st.playerGoals += 1
                 st.score += 600
+                st.netShakeRight = 1
+                st.goalFlashColor = '#4ade80'
+                st.vfx.emitGoalExplosion(st.ball.x, st.ball.y, country.primary)
                 setPlayerGoals(st.playerGoals)
                 setScore(st.score)
                 soundEngine.playGoalCheer(true)
@@ -451,9 +494,11 @@ export function ButtonSoccerMode({
                 setBanner({ text: 'GOLAÇO!', sub: `${country.flag} ${st.playerGoals} × ${st.aiGoals} ${rival.flag}`, color: '#4ade80' })
               } else {
                 st.aiGoals += 1
+                st.netShakeLeft = 1
+                st.goalFlashColor = '#f87171'
+                st.vfx.emitGoalExplosion(st.ball.x, st.ball.y, rival.primary)
                 setAiGoals(st.aiGoals)
                 soundEngine.playMissGroan()
-                spawnBurst(st.particles, bp.x, bp.y, 20, '#f87171', { speed: 180 })
                 setBanner({ text: 'GOL DO RIVAL', sub: `${country.flag} ${st.playerGoals} × ${st.aiGoals} ${rival.flag}`, color: '#f87171' })
               }
               st.phase = 'goal_pause'
@@ -466,7 +511,17 @@ export function ButtonSoccerMode({
         )
 
         st.trail.push({ x: st.ball.x, y: st.ball.y })
-        if (st.trail.length > 16) st.trail.shift()
+        if (st.trail.length > 18) st.trail.shift()
+        for (const c of st.caps) {
+          const spd = Math.hypot(c.vx, c.vy)
+          const arr = st.capTrails[c.id] ?? (st.capTrails[c.id] = [])
+          if (spd > 90) {
+            arr.push({ x: c.x, y: c.y })
+            if (arr.length > 9) arr.shift()
+          } else if (arr.length > 0) {
+            arr.shift()
+          }
+        }
 
         if (st.phase === 'moving' && res.isSettled) {
           const rt = st.activeRuntime
@@ -476,6 +531,7 @@ export function ButtonSoccerMode({
             : null
           restoreCapSizes(st.caps)
           st.activeRuntime = null
+          st.capTrails = {}
           st.turnCount += 1
 
           if (nextFrozen) {
@@ -483,8 +539,8 @@ export function ButtonSoccerMode({
             st.frozenForTeam = nextTurn
             const fc = st.caps.find((c) => c.id === nextFrozen)
             if (fc) {
-              const sp = boardToScreen(fc.x, fc.y, tf)
-              spawnBurst(st.particles, sp.x, sp.y, 16, '#93c5fd', { speed: 120 })
+              st.vfx.emitOrbPickup(fc.x, fc.y, '#93c5fd')
+              st.vfx.spawnCallout(fc.x, fc.y, '❄️ CONGELADO!', '#93c5fd')
             }
           } else {
             st.frozenCapId = null
@@ -501,7 +557,8 @@ export function ButtonSoccerMode({
             st.phase = 'aim'
             setPhase('aim')
           } else {
-            st.aiThinkTimer = 0.65
+            st.aiThinkDuration = 0.45
+            st.aiThinkTimer = 0.45
             const move = chooseAiMove(
               st.caps,
               st.ball,
@@ -567,295 +624,101 @@ export function ButtonSoccerMode({
       ctx.scale(tf.scale, tf.scale)
       ctx.translate(-PITCH_W * 0.5, -PITCH_H * 0.5)
 
-      ctx.fillStyle = 'rgba(0,0,0,0.45)'
-      ctx.beginPath()
-      ctx.roundRect(-GOAL_DEPTH - 18, -18, PITCH_W + GOAL_DEPTH * 2 + 36, PITCH_H + 36, 28)
-      ctx.fill()
+      drawButtonSoccerTable(ctx, {
+        time: st.time,
+        activeTurnSide:
+          st.phase === 'aim'
+            ? 'left'
+            : st.phase === 'ai_think'
+            ? 'right'
+            : st.phase === 'moving'
+            ? st.turn === 'player'
+              ? 'left'
+              : 'right'
+            : null,
+        leftColor: country.primary,
+        rightColor: rival.primary,
+        netShakeLeft: st.netShakeLeft,
+        netShakeRight: st.netShakeRight,
+        postFlash: st.postFlash,
+        goalFlash: st.goalFlash,
+        goalFlashColor: st.goalFlashColor,
+      })
 
-      const frameGrad = ctx.createLinearGradient(0, -16, 0, PITCH_H + 16)
-      frameGrad.addColorStop(0, '#334155')
-      frameGrad.addColorStop(0.5, '#0f172a')
-      frameGrad.addColorStop(1, '#1e293b')
-      ctx.fillStyle = frameGrad
-      ctx.strokeStyle = 'rgba(255,255,255,0.22)'
-      ctx.lineWidth = 4
-      ctx.beginPath()
-      ctx.roundRect(-GOAL_DEPTH - 12, -16, PITCH_W + GOAL_DEPTH * 2 + 24, PITCH_H + 32, 22)
-      ctx.fill()
-      ctx.stroke()
-
-      ctx.fillStyle = '#15803d'
-      ctx.fillRect(0, 0, PITCH_W, PITCH_H)
-      const stripeCount = 10
-      const sw = PITCH_W / stripeCount
-      for (let i = 0; i < stripeCount; i++) {
-        if (i % 2 === 1) {
-          ctx.fillStyle = 'rgba(255,255,255,0.06)'
-          ctx.fillRect(i * sw, 0, sw, PITCH_H)
-        }
-      }
-
-      const pitchGlow = ctx.createRadialGradient(PITCH_W * 0.5, PITCH_H * 0.5, 40, PITCH_W * 0.5, PITCH_H * 0.5, PITCH_W * 0.62)
-      pitchGlow.addColorStop(0, 'rgba(255,255,255,0.06)')
-      pitchGlow.addColorStop(1, 'rgba(0,0,0,0.24)')
-      ctx.fillStyle = pitchGlow
-      ctx.fillRect(0, 0, PITCH_W, PITCH_H)
-
-      ctx.strokeStyle = 'rgba(248, 250, 252, 0.78)'
-      ctx.lineWidth = 4
-      ctx.strokeRect(2, 2, PITCH_W - 4, PITCH_H - 4)
-      ctx.beginPath()
-      ctx.moveTo(PITCH_W * 0.5, 0)
-      ctx.lineTo(PITCH_W * 0.5, PITCH_H)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.arc(PITCH_W * 0.5, PITCH_H * 0.5, 86, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.fillStyle = 'rgba(248,250,252,0.88)'
-      ctx.beginPath()
-      ctx.arc(PITCH_W * 0.5, PITCH_H * 0.5, 7, 0, Math.PI * 2)
-      ctx.fill()
-
-      const boxW = 148
-      const boxH = 310
-      const boxY = (PITCH_H - boxH) * 0.5
-      ctx.strokeRect(0, boxY, boxW, boxH)
-      ctx.strokeRect(PITCH_W - boxW, boxY, boxW, boxH)
-      const sBoxW = 58
-      const sBoxH = 166
-      const sBoxY = (PITCH_H - sBoxH) * 0.5
-      ctx.strokeRect(0, sBoxY, sBoxW, sBoxH)
-      ctx.strokeRect(PITCH_W - sBoxW, sBoxY, sBoxW, sBoxH)
-
-      const gTop = PITCH_H * 0.5 - GOAL_HALF_H
-      const gBot = PITCH_H * 0.5 + GOAL_HALF_H
-      for (const gx of [-GOAL_DEPTH, PITCH_W]) {
-        ctx.fillStyle = 'rgba(15,23,42,0.42)'
-        ctx.fillRect(gx, gTop, GOAL_DEPTH, GOAL_HALF_H * 2)
-        ctx.strokeStyle = 'rgba(255,255,255,0.22)'
-        ctx.lineWidth = 1.5
-        for (let ny = gTop + 16; ny < gBot; ny += 16) {
-          ctx.beginPath()
-          ctx.moveTo(gx, ny)
-          ctx.lineTo(gx + GOAL_DEPTH, ny)
-          ctx.stroke()
-        }
-        for (let nx = gx + 16; nx < gx + GOAL_DEPTH; nx += 16) {
-          ctx.beginPath()
-          ctx.moveTo(nx, gTop)
-          ctx.lineTo(nx, gBot)
-          ctx.stroke()
-        }
-        ctx.strokeStyle = '#f8fafc'
-        ctx.lineWidth = 5
-        ctx.strokeRect(gx, gTop, GOAL_DEPTH, GOAL_HALF_H * 2)
-      }
-
-      for (const px of [0, PITCH_W]) {
-        for (const py of [gTop, gBot]) {
-          ctx.fillStyle = '#f8fafc'
-          ctx.strokeStyle = '#0f172a'
-          ctx.lineWidth = 2
-          ctx.beginPath()
-          ctx.arc(px, py, POST_RADIUS_2D, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.stroke()
-        }
-      }
-
-      // === ORBE DE PODER COLETÁVEL ===
       if (st.orb) {
-        const meta = getPowerMeta(st.orb.power)
-        const pulse = 1 + Math.sin(st.time * 6) * 0.14
-        ctx.save()
-        ctx.translate(st.orb.x, st.orb.y)
-        ctx.strokeStyle = meta?.color ?? '#fde047'
-        ctx.lineWidth = 3
-        ctx.globalAlpha = 0.72
-        ctx.beginPath()
-        ctx.arc(0, 0, (st.orb.radius + 7) * pulse, 0, Math.PI * 2)
-        ctx.stroke()
-        ctx.globalAlpha = 1
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'
-        ctx.beginPath()
-        ctx.arc(0, 0, st.orb.radius, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
-        if (tf.rotated) ctx.rotate(Math.PI * 0.5)
-        ctx.font = '18px sans-serif'
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText(meta?.icon ?? '⭐', 0, 1)
-        ctx.restore()
+        drawProPowerOrb(ctx, {
+          orb: st.orb,
+          time: st.time,
+          rotated: tf.rotated,
+        })
       }
 
-      // === RAIO MAGNÉTICO DO IMÃ ===
-      if (st.activeRuntime?.power === 'magnet' && st.activeRuntime.magnetTimeLeft > 0) {
-        const targetX = st.activeRuntime.shooterTeam === 'player' ? PITCH_W : 0
-        ctx.save()
-        ctx.strokeStyle = '#22d3ee'
-        ctx.lineWidth = 3.5
-        ctx.globalAlpha = 0.75
-        ctx.setLineDash([10, 8])
-        ctx.beginPath()
-        ctx.moveTo(st.ball.x, st.ball.y)
-        ctx.lineTo(targetX, PITCH_H * 0.5)
-        ctx.stroke()
-        ctx.setLineDash([])
-        ctx.restore()
-      }
-
-      // Rastro da bola (fogo quando turbo está ativo!)
-      const isTurboTrail = st.activeRuntime?.power === 'turbo'
-      if (st.trail.length > 1) {
-        for (let i = 1; i < st.trail.length; i++) {
-          const ratio = i / st.trail.length
-          ctx.strokeStyle = isTurboTrail ? '#fb923c' : st.activeRuntime?.power === 'magnet' ? '#22d3ee' : '#fef08a'
-          ctx.globalAlpha = ratio * (isTurboTrail ? 0.72 : 0.45)
-          ctx.lineWidth = st.ball.radius * (isTurboTrail ? 1.55 : 1.15) * ratio
-          ctx.lineCap = 'round'
-          ctx.beginPath()
-          ctx.moveTo(st.trail[i - 1].x, st.trail[i - 1].y)
-          ctx.lineTo(st.trail[i].x, st.trail[i].y)
-          ctx.stroke()
-        }
-        ctx.globalAlpha = 1
-      }
-
-      // Guia estilingue do jogador
+      // Mira inteligente do jogador (com tabela + impacto na bola!)
       if (st.dragCapId) {
         const cap = st.caps.find((c) => c.id === st.dragCapId)
         if (cap) {
-          const pullX = cap.x - st.dragCurrX
-          const pullY = cap.y - st.dragCurrY
-          const dist = Math.hypot(pullX, pullY)
-          const power = Math.min(1, dist / MAX_PULL_DIST)
-          const activeMeta = getPowerMeta(st.selectedPower)
-          const col = activeMeta?.color ?? (power > 0.78 ? '#f43f5e' : power > 0.4 ? '#facc15' : '#4ade80')
-          if (dist >= 16) {
-            const ux = pullX / dist
-            const uy = pullY / dist
-            const aimLen = (65 + power * 185) * (st.selectedPower === 'turbo' ? 1.25 : 1)
-
-            ctx.strokeStyle = col
-            ctx.lineWidth = 4
-            ctx.globalAlpha = 0.7
-            ctx.beginPath()
-            ctx.arc(cap.x, cap.y, cap.radius + 10 + power * 28, 0, Math.PI * 2)
-            ctx.stroke()
-            ctx.globalAlpha = 1
-
-            ctx.strokeStyle = col
-            ctx.lineWidth = st.selectedPower ? 6 : 5
-            ctx.setLineDash([12, 8])
-            ctx.beginPath()
-            ctx.moveTo(cap.x, cap.y)
-            ctx.lineTo(cap.x + ux * aimLen, cap.y + uy * aimLen)
-            ctx.stroke()
-            ctx.setLineDash([])
-
-            const ex = cap.x + ux * aimLen
-            const ey = cap.y + uy * aimLen
-            const ang = Math.atan2(uy, ux)
-            ctx.save()
-            ctx.translate(ex, ey)
-            ctx.rotate(ang)
-            ctx.fillStyle = col
-            ctx.beginPath()
-            ctx.moveTo(14, 0)
-            ctx.lineTo(-8, -9)
-            ctx.lineTo(-4, 0)
-            ctx.lineTo(-8, 9)
-            ctx.closePath()
-            ctx.fill()
-            ctx.restore()
-          }
+          drawProSlingshotAim(ctx, {
+            cap,
+            pullX: cap.x - st.dragCurrX,
+            pullY: cap.y - st.dragCurrY,
+            ball: st.ball,
+            power: st.selectedPower,
+            isRemote: false,
+            time: st.time,
+            rotated: tf.rotated,
+          })
+        }
+      } else if (st.phase === 'ai_think' && st.aiPlanned) {
+        const cap = st.caps.find((c) => c.id === st.aiPlanned?.capId)
+        if (cap) {
+          const tNorm = Math.min(1, 1 - st.aiThinkTimer / Math.max(0.01, st.aiThinkDuration))
+          const eased = 1 - Math.pow(1 - tNorm, 3)
+          const spd = Math.hypot(st.aiPlanned.vx, st.aiPlanned.vy) || 1
+          const pullMag = Math.min(MAX_PULL_DIST, (spd / MAX_SHOT_SPEED) * MAX_PULL_DIST) * eased
+          drawProSlingshotAim(ctx, {
+            cap,
+            pullX: (st.aiPlanned.vx / spd) * pullMag,
+            pullY: (st.aiPlanned.vy / spd) * pullMag,
+            ball: st.ball,
+            power: st.aiPlanned.power,
+            isRemote: true,
+            time: st.time,
+            rotated: tf.rotated,
+          })
         }
       }
 
-      // Botões 3D estilizados
-      const selMeta = getPowerMeta(st.selectedPower)
+      // Botões 2.5D acrílicos com aura, trilha, coroa (#10) e luva (#1)
       for (const c of st.caps) {
         const isMine = c.team === 'player'
         const isFrozen = st.frozenCapId === c.id && st.frozenForTeam === c.team
         const isActiveShooter = st.activeRuntime?.shooterCapId === c.id && st.activeRuntime?.power !== null
-        const primary = isMine ? country.primary : rival.primary
-        const secondary = isMine ? country.secondary : rival.secondary
-        const txtCol = getJerseyTextColor(primary)
-
-        // Aura do poder ativo durante movimento ou seleção
-        if (isActiveShooter && st.activeRuntime?.power) {
-          const pm = getPowerMeta(st.activeRuntime.power)
-          ctx.strokeStyle = pm?.color ?? '#fde047'
-          ctx.lineWidth = 6
-          ctx.globalAlpha = 0.8
-          ctx.beginPath()
-          ctx.arc(c.x, c.y, c.radius + 7, 0, Math.PI * 2)
-          ctx.stroke()
-          ctx.globalAlpha = 1
-        } else if (st.phase === 'aim' && isMine && !isFrozen) {
-          const p = 0.5 + 0.5 * Math.sin(st.time * 6)
-          ctx.strokeStyle = selMeta ? selMeta.color : `rgba(253, 224, 71, ${(0.25 + p * 0.45).toFixed(3)})`
-          ctx.lineWidth = selMeta ? 4.5 : 3.5
-          ctx.beginPath()
-          ctx.arc(c.x, c.y, c.radius + 5 + p * 3, 0, Math.PI * 2)
-          ctx.stroke()
-        } else if (st.phase === 'ai_think' && st.aiPlanned?.capId === c.id) {
-          const p = 0.5 + 0.5 * Math.sin(st.time * 16)
-          ctx.strokeStyle = `rgba(248, 113, 113, ${(0.45 + p * 0.5).toFixed(3)})`
-          ctx.lineWidth = 5
-          ctx.beginPath()
-          ctx.arc(c.x, c.y, c.radius + 7, 0, Math.PI * 2)
-          ctx.stroke()
-        }
-
-        ctx.fillStyle = 'rgba(0,0,0,0.42)'
-        ctx.beginPath()
-        ctx.arc(c.x + 3, c.y + 5, c.radius, 0, Math.PI * 2)
-        ctx.fill()
-
-        ctx.fillStyle = isFrozen ? '#bae6fd' : '#e2e8f0'
-        ctx.strokeStyle = isFrozen ? '#38bdf8' : '#0f172a'
-        ctx.lineWidth = isFrozen ? 4 : 2.5
-        ctx.beginPath()
-        ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
-
-        ctx.fillStyle = primary
-        ctx.beginPath()
-        ctx.arc(c.x, c.y, c.radius - 4.5, 0, Math.PI * 2)
-        ctx.fill()
-
-        ctx.strokeStyle = secondary
-        ctx.lineWidth = 3.5
-        ctx.beginPath()
-        ctx.arc(c.x, c.y, c.radius - 9, 0, Math.PI * 2)
-        ctx.stroke()
-
-        if (isFrozen) {
-          ctx.fillStyle = 'rgba(147, 197, 253, 0.52)'
-          ctx.beginPath()
-          ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2)
-          ctx.fill()
-        }
-
-        ctx.save()
-        ctx.translate(c.x, c.y)
-        if (tf.rotated) ctx.rotate(Math.PI * 0.5)
-        ctx.fillStyle = isFrozen ? '#0c4a6e' : txtCol
-        ctx.font = `900 ${c.radius > 34 ? 26 : 18}px "Chakra Petch", sans-serif`
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText(isFrozen ? '❄️' : String(c.number), 0, 1)
-        ctx.restore()
+        drawProButtonCap(ctx, {
+          cap: c,
+          primary: isMine ? country.primary : rival.primary,
+          secondary: isMine ? country.secondary : rival.secondary,
+          time: st.time,
+          rotated: tf.rotated,
+          isActiveTurnPiece: st.phase === 'aim' && isMine && !isFrozen,
+          isSelectedTurn: st.dragCapId === c.id,
+          isFrozen,
+          activePower: isActiveShooter ? st.activeRuntime?.power ?? null : null,
+          selectedPower: isMine && st.phase === 'aim' ? st.selectedPower : null,
+          isAiPlanned: st.phase === 'ai_think' && st.aiPlanned?.capId === c.id,
+          trail: st.capTrails[c.id],
+        })
       }
 
-      ctx.fillStyle = 'rgba(0,0,0,0.4)'
-      ctx.beginPath()
-      ctx.arc(st.ball.x + 2.5, st.ball.y + 4, st.ball.radius, 0, Math.PI * 2)
-      ctx.fill()
-      drawOlympicSoccerBall(ctx, st.ball.x, st.ball.y, st.ball.radius, st.ball.rot)
+      drawProTableBall(ctx, {
+        ball: st.ball,
+        trail: st.trail,
+        activePower: st.activeRuntime?.power ?? null,
+        magnetActive: st.activeRuntime?.power === 'magnet' && (st.activeRuntime?.magnetTimeLeft ?? 0) > 0,
+        magnetTargetX: st.activeRuntime?.shooterTeam === 'player' ? PITCH_W : 0,
+        time: st.time,
+      })
+
+      st.vfx.draw(ctx, tf.rotated)
 
       ctx.restore()
       drawParticles2D(ctx, st.particles)
