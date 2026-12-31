@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict'
+import { io, type Socket } from 'socket.io-client'
+import { createKickoffBoard, simulateShotToCompletion } from '../server/src/sports/buttonSoccerSim.ts'
+
+const SERVER_URL = 'http://localhost:3001'
+
+function connectClient(label: string): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const s = io(SERVER_URL, { transports: ['websocket'], reconnection: false })
+    const timer = setTimeout(() => {
+      s.close()
+      reject(new Error(`Timeout conectando ${label}`))
+    }, 5000)
+    s.on('connect', () => {
+      clearTimeout(timer)
+      resolve(s)
+    })
+    s.on('connect_error', (err) => {
+      clearTimeout(timer)
+      reject(err)
+    })
+  })
+}
+
+function emitAck<T = any>(socket: Socket, event: string, payload?: unknown): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Timeout em ${event}`)), 5000)
+    const cb = (res: T) => {
+      clearTimeout(timer)
+      resolve(res)
+    }
+    if (payload === undefined) socket.emit(event, cb)
+    else socket.emit(event, payload, cb)
+  })
+}
+
+function waitForEvent<T = any>(socket: Socket, event: string, timeoutMs = 6000): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off(event, handler)
+      reject(new Error(`Timeout aguardando evento ${event}`))
+    }, timeoutMs)
+    const handler = (data: T) => {
+      clearTimeout(timer)
+      resolve(data)
+    }
+    socket.once(event, handler)
+  })
+}
+
+async function setupTwoPlayerRoom(
+  a: Socket,
+  b: Socket,
+  idA: string,
+  idB: string,
+  footballMode: 'freekicks' | 'penalties' | 'button_soccer' | 'score_hero',
+  roundsPerTeam?: number
+) {
+  const created = await emitAck<{ ok: boolean; room?: any; error?: string }>(a, 'room:create', {
+    clientId: idA,
+    name: 'CraqueA',
+    countryCode: 'BRA',
+    sportId: 'football',
+    footballMode,
+    mode: '1v1',
+    roundsPerTeam,
+  })
+  assert.equal(created.ok, true, `room:create falhou: ${created.error}`)
+  assert.equal(created.room.footballMode, footballMode)
+  const code = created.room.code
+
+  const joined = await emitAck<{ ok: boolean; room?: any; error?: string }>(b, 'room:join', {
+    code,
+    clientId: idB,
+    name: 'RivalB',
+    countryCode: 'ARG',
+  })
+  assert.equal(joined.ok, true, `room:join falhou: ${joined.error}`)
+
+  const ready = await emitAck<{ ok: boolean; room?: any; error?: string }>(b, 'room:toggle_ready', {
+    code,
+    clientId: idB,
+    ready: true,
+  })
+  assert.equal(ready.ok, true, `room:toggle_ready falhou: ${ready.error}`)
+
+  return created.room
+}
+
+async function run() {
+  // 0. Teste unitário da simulação de gol no servidor (Futebol de Botão)
+  {
+    const { caps, ball } = createKickoffBoard()
+    // Posiciona botão A-5 logo atrás da bola alinhado com o gol da direita
+    const striker = caps.find((c) => c.id === 'A-5')!
+    const keeperB = caps.find((c) => c.id === 'B-1')!
+    striker.x = 450
+    striker.y = 310
+    keeperB.y = 120
+    ball.x = 500
+    ball.y = 310
+    const sim = simulateShotToCompletion(caps, ball, 'A-5', 1050, 0)
+    assert.equal(sim.scoredBy, 'A', 'Era esperado gol do Time A no chute reto livre')
+    console.log(`✓ [UNIT] Simulação servidor Futebol de Botão detectou GOL do Time A em ${sim.durationMs}ms`)
+  }
+
+  const a = await connectClient('A')
+  const b = await connectClient('B')
+  const idA = `test-a-${Date.now()}`
+  const idB = `test-b-${Date.now()}`
+
+  try {
+    // 1. Teste E2E: Pênaltis Online
+    {
+      await setupTwoPlayerRoom(a, b, idA, idB, 'penalties', 3)
+      const penStartP = waitForEvent(a, 'pen:round_start')
+      const started = await emitAck<{ ok: boolean; room?: any; error?: string }>(a, 'room:start_match')
+      assert.equal(started.ok, true, `pen start failed: ${started.error}`)
+      const round = await penStartP
+      assert.equal(round.kickerId, idA)
+      assert.equal(round.keeperId, idB)
+
+      const gloveP = waitForEvent<{ gx: number; gy: number }>(a, 'pen:glove_update')
+      b.emit('pen:glove_move', { gx: 1.4, gy: 1.2 })
+      const glove = await gloveP
+      assert.ok(Math.abs(glove.gx - 1.4) < 0.05)
+
+      const shotP = waitForEvent(b, 'pen:shot_fired')
+      a.emit('pen:shoot', {
+        roundIndex: round.roundIndex,
+        style: 'panenka',
+        targetX: 0.2,
+        targetY: 1.5,
+        vel: { x: 0.5, y: 6.2, z: -15.5 },
+        speedKmh: 62,
+        accuracy: 0.95,
+      })
+      const shot = await shotP
+      assert.equal(shot.style, 'panenka')
+
+      const resP = waitForEvent(a, 'pen:round_result')
+      b.emit('pen:resolve_shot', {
+        roundIndex: round.roundIndex,
+        outcome: 'goal',
+        gloveX: 1.4,
+        gloveY: 1.2,
+        isTopCorner: false,
+      })
+      const res = await resP
+      assert.equal(res.isGoal, true)
+      assert.equal(res.scoreA, 1)
+      console.log('✓ [E2E] Pênaltis Online: criar -> entrar -> pronto -> iniciar -> luva -> chute -> gol!')
+    }
+
+    // 2. Teste E2E: Futebol de Botão Online + troca de modo no lobby
+    {
+      await setupTwoPlayerRoom(a, b, idA, idB, 'freekicks', 5)
+      const switched = await emitAck<{ ok: boolean; room?: any; error?: string }>(a, 'room:update_config', {
+        footballMode: 'button_soccer',
+        roundsPerTeam: 3,
+      })
+      assert.equal(switched.ok, true)
+      assert.equal(switched.room.footballMode, 'button_soccer')
+      assert.equal(switched.room.roundsPerTeam, 3)
+
+      const turnP = waitForEvent(a, 'bs:turn_start')
+      const started = await emitAck<{ ok: boolean; room?: any; error?: string }>(a, 'room:start_match')
+      assert.equal(started.ok, true, `bs start failed: ${started.error}`)
+      const turn1 = await turnP
+      assert.equal(turn1.activePlayerId, idA)
+
+      const aimP = waitForEvent(b, 'bs:aim')
+      a.emit('bs:aim', { capId: 'A-5', pullX: 90, pullY: -10 })
+      const aim = await aimP
+      assert.equal(aim.capId, 'A-5')
+
+      const shotP = waitForEvent(b, 'bs:shot_fired')
+      a.emit('bs:shoot', { seq: turn1.seq, capId: 'A-5', vx: 650, vy: 0 })
+      const shot = await shotP
+      assert.equal(shot.shooterId, idA)
+
+      // Espera o servidor finalizar a simulação autoritativa e passar a vez para B
+      const turn2 = await waitForEvent(a, 'bs:turn_start', 6000)
+      assert.equal(turn2.activePlayerId, idB)
+      assert.equal(turn2.turnTeam, 'B')
+      console.log('✓ [E2E] Futebol de Botão Online: troca no lobby -> aim ao vivo -> shoot -> simulação -> turno B!')
+    }
+
+    // 3. Teste E2E: Jogada de Mestre Online (fases simultâneas + bônus 1º a marcar!)
+    {
+      await setupTwoPlayerRoom(a, b, idA, idB, 'score_hero', 3)
+      const stStartP = waitForEvent(a, 'sh:stage_start')
+      const started = await emitAck<{ ok: boolean; room?: any; error?: string }>(a, 'room:start_match')
+      assert.equal(started.ok, true, `sh start failed: ${started.error}`)
+      const match1 = await stStartP
+      assert.equal(match1.totalStages, 3)
+      assert.equal(match1.stageIndex, 0)
+
+      const progP = waitForEvent(b, 'sh:progress')
+      a.emit('sh:progress', { stageIndex: 0, attempts: 1, touches: 1 })
+      const prog = await progP
+      assert.equal(prog.player.playerId, idA)
+      assert.equal(prog.player.touches, 1)
+
+      const summaryP = waitForEvent(a, 'sh:stage_result')
+      a.emit('sh:stage_complete', { stageIndex: 0, scored: true, attempts: 1, touches: 2, stars: 3 })
+      b.emit('sh:stage_complete', { stageIndex: 0, scored: true, attempts: 2, touches: 3, stars: 2 })
+      const summary = await summaryP
+      assert.equal(summary.firstScorerId, idA, 'A marcou primeiro e deveria receber bônus')
+      assert.equal(summary.teamAPoints, 100 + 3 * 50 + 60) // 310
+      assert.equal(summary.teamBPoints, 100 + 2 * 50) // 200
+      console.log(`✓ [E2E] Jogada de Mestre Online: progresso ao vivo -> 1º a marcar (+60) -> resumo (${summary.teamAPoints}×${summary.teamBPoints})!`)
+    }
+
+    // 4. Smoke test: Faltas & Goleiro tradicional intacto
+    {
+      await setupTwoPlayerRoom(a, b, idA, idB, 'freekicks', 5)
+      const fkStartP = waitForEvent(a, 'football:round_start')
+      const started = await emitAck<{ ok: boolean; error?: string }>(a, 'room:start_match')
+      assert.equal(started.ok, true, `fk start failed: ${started.error}`)
+      const round = await fkStartP
+      assert.equal(round.kickerId, idA)
+      assert.ok(Array.isArray(round.wallDefenders))
+      console.log('✓ [E2E] Faltas & Goleiro (tradicional): smoke test OK!')
+    }
+
+    console.log('\n🎉 TODOS OS 4 MODOS ONLINE DE FUTEBOL PASSARAM 100%!')
+  } finally {
+    a.close()
+    b.close()
+  }
+}
+
+run().catch((err) => {
+  console.error('❌ FALHA NO TESTE E2E:', err)
+  process.exit(1)
+})

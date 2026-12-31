@@ -1,5 +1,8 @@
 import type { Server, Socket } from 'socket.io'
 import { FootballMatchController } from './sports/footballHandler.js'
+import { PenaltyMatchController } from './sports/penaltyHandler.js'
+import { ButtonSoccerMatchController } from './sports/buttonSoccerHandler.js'
+import { ScoreHeroMatchController } from './sports/scoreHeroHandler.js'
 import { FencingMatchController } from './sports/fencingHandler.js'
 import { ONLINE_SPORTS } from './sports/registry.js'
 import type {
@@ -7,12 +10,44 @@ import type {
   FootballResolvePayload,
   FootballShotPayload,
   InternalRoom,
+  OnlineFootballMode,
   OnlineSportId,
+  PenaltyResolvePayload,
+  PenaltyShotPayload,
   RoomMode,
   RoomPlayer,
   RoomSnapshot,
   TeamId,
 } from './types.js'
+
+const VALID_FOOTBALL_MODES: OnlineFootballMode[] = [
+  'freekicks',
+  'penalties',
+  'button_soccer',
+  'score_hero',
+]
+
+function sanitizeFootballMode(raw: unknown): OnlineFootballMode {
+  return VALID_FOOTBALL_MODES.includes(raw as OnlineFootballMode)
+    ? (raw as OnlineFootballMode)
+    : 'freekicks'
+}
+
+function getAllowedRounds(sportId: OnlineSportId, footballMode: OnlineFootballMode): number[] {
+  if (sportId === 'fencing') return [5, 10, 15]
+  if (footballMode === 'button_soccer') return [2, 3, 5]
+  return [3, 5, 7]
+}
+
+function getDefaultRounds(
+  sportId: OnlineSportId,
+  footballMode: OnlineFootballMode,
+  mode: RoomMode
+): number {
+  if (sportId === 'fencing') return mode === '2v2' ? 10 : 5
+  if (footballMode === 'button_soccer') return 3
+  return 5
+}
 
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const DISCONNECT_GRACE_MS = 120_000 // 2 minutos de tolerância para troca de app no celular
@@ -50,12 +85,48 @@ export class RoomManager {
   private socketToSession = new Map<string, { code: string; playerId: string }>()
   private playerSockets = new Map<string, string>()
   private football: FootballMatchController
+  private penalty: PenaltyMatchController
+  private buttonSoccer: ButtonSoccerMatchController
+  private scoreHero: ScoreHeroMatchController
   private fencing: FencingMatchController
 
   constructor(io: Server) {
     this.io = io
     this.football = new FootballMatchController(io, (r) => this.toSnapshot(r))
+    this.penalty = new PenaltyMatchController(io, (r) => this.toSnapshot(r))
+    this.buttonSoccer = new ButtonSoccerMatchController(io, (r) => this.toSnapshot(r))
+    this.scoreHero = new ScoreHeroMatchController(io, (r) => this.toSnapshot(r))
     this.fencing = new FencingMatchController(io, (r) => this.toSnapshot(r))
+  }
+
+  private clearAllMatchTimers(room: InternalRoom): void {
+    this.football.clearTimers(room)
+    this.penalty.clearTimers(room)
+    this.buttonSoccer.clearTimers(room)
+    this.scoreHero.clearTimers(room)
+    this.fencing.clearTimers(room)
+  }
+
+  private startRoomMatch(room: InternalRoom): void {
+    if (room.sportId === 'fencing') {
+      this.fencing.startMatch(room)
+      return
+    }
+    switch (room.footballMode) {
+      case 'penalties':
+        this.penalty.startMatch(room)
+        break
+      case 'button_soccer':
+        this.buttonSoccer.startMatch(room)
+        break
+      case 'score_hero':
+        this.scoreHero.startMatch(room)
+        break
+      case 'freekicks':
+      default:
+        this.football.startMatch(room)
+        break
+    }
   }
 
   private generateCode(): string {
@@ -73,6 +144,7 @@ export class RoomManager {
     return {
       code: room.code,
       sportId: room.sportId,
+      footballMode: room.footballMode,
       mode: room.mode,
       roundsPerTeam: room.roundsPerTeam,
       status: room.status,
@@ -91,6 +163,39 @@ export class RoomManager {
               : null,
             lastShot: room.footballMatch.lastShot ? { ...room.footballMatch.lastShot } : null,
             lastResult: room.footballMatch.lastResult ? { ...room.footballMatch.lastResult } : null,
+          }
+        : null,
+      penaltyMatch: room.penaltyMatch
+        ? {
+            ...room.penaltyMatch,
+            historyA: [...room.penaltyMatch.historyA],
+            historyB: [...room.penaltyMatch.historyB],
+            currentRound: room.penaltyMatch.currentRound ? { ...room.penaltyMatch.currentRound } : null,
+            lastShot: room.penaltyMatch.lastShot ? { ...room.penaltyMatch.lastShot } : null,
+            lastResult: room.penaltyMatch.lastResult ? { ...room.penaltyMatch.lastResult } : null,
+          }
+        : null,
+      buttonSoccerMatch: room.buttonSoccerMatch
+        ? {
+            ...room.buttonSoccerMatch,
+            caps: room.buttonSoccerMatch.caps.map((c) => ({ ...c })),
+            ball: { ...room.buttonSoccerMatch.ball },
+            lastShot: room.buttonSoccerMatch.lastShot ? { ...room.buttonSoccerMatch.lastShot } : null,
+          }
+        : null,
+      scoreHeroMatch: room.scoreHeroMatch
+        ? {
+            ...room.scoreHeroMatch,
+            levelIds: [...room.scoreHeroMatch.levelIds],
+            progress: Object.fromEntries(
+              Object.entries(room.scoreHeroMatch.progress).map(([k, v]) => [k, { ...v }])
+            ),
+            lastStageSummary: room.scoreHeroMatch.lastStageSummary
+              ? {
+                  ...room.scoreHeroMatch.lastStageSummary,
+                  results: room.scoreHeroMatch.lastStageSummary.results.map((r) => ({ ...r })),
+                }
+              : null,
           }
         : null,
       fencingMatch: room.fencingMatch
@@ -132,6 +237,7 @@ export class RoomManager {
           name?: string
           countryCode?: string
           sportId?: OnlineSportId
+          footballMode?: OnlineFootballMode
           mode?: RoomMode
           roundsPerTeam?: number
         },
@@ -147,9 +253,11 @@ export class RoomManager {
           return
         }
 
+        const footballMode: OnlineFootballMode =
+          sportId === 'football' ? sanitizeFootballMode(payload?.footballMode) : 'freekicks'
         const mode: RoomMode = payload?.mode === '2v2' ? '2v2' : '1v1'
-        const allowedRounds = sportId === 'fencing' ? [5, 10, 15] : [3, 5, 7]
-        const defaultRounds = sportId === 'fencing' ? (mode === '2v2' ? 10 : 5) : 5
+        const allowedRounds = getAllowedRounds(sportId, footballMode)
+        const defaultRounds = getDefaultRounds(sportId, footballMode, mode)
         const validRounds = allowedRounds.includes(Number(payload?.roundsPerTeam))
           ? Number(payload?.roundsPerTeam)
           : defaultRounds
@@ -169,12 +277,16 @@ export class RoomManager {
         const room: InternalRoom = {
           code,
           sportId,
+          footballMode,
           mode,
           roundsPerTeam: validRounds,
           status: 'lobby',
           hostId: playerId,
           players: [host],
           footballMatch: null,
+          penaltyMatch: null,
+          buttonSoccerMatch: null,
+          scoreHeroMatch: null,
           fencingMatch: null,
           createdAt: Date.now(),
           shotClockTimer: null,
@@ -182,6 +294,8 @@ export class RoomManager {
           nextTurnTimer: null,
           graceTimers: new Map(),
           turnIndex: 0,
+          bsTurnIndexA: 0,
+          bsTurnIndexB: 0,
           feStateA: { state: 'idle', timer: null, startedAt: 0, durationMs: 0 },
           feStateB: { state: 'idle', timer: null, startedAt: 0, durationMs: 0 },
           feClashSeq: 0,
@@ -299,33 +413,51 @@ export class RoomManager {
       this.io.to(ctx.room.code).emit('room:state', this.toSnapshot(ctx.room))
     })
 
-    socket.on('room:update_config', (payload: { mode?: RoomMode; roundsPerTeam?: number }, ack?: AckFn) => {
-      const reply = extractAck(payload, ack)
-      const ctx = this.getSession(socket)
-      if (!ctx || ctx.room.status !== 'lobby' || ctx.room.hostId !== ctx.playerId) return
+    socket.on(
+      'room:update_config',
+      (
+        payload: { mode?: RoomMode; roundsPerTeam?: number; footballMode?: OnlineFootballMode },
+        ack?: AckFn
+      ) => {
+        const reply = extractAck(payload, ack)
+        const ctx = this.getSession(socket)
+        if (!ctx || ctx.room.status !== 'lobby' || ctx.room.hostId !== ctx.playerId) return
 
-      if (payload?.mode && (payload.mode === '1v1' || payload.mode === '2v2')) {
-        const nextPerTeam = requiredPerTeam(payload.mode)
-        if (ctx.room.players.length > nextPerTeam * 2) {
-          reply?.({ ok: false, error: 'Há jogadores demais na sala para mudar para 1×1.' })
-          return
+        if (payload?.footballMode && ctx.room.sportId === 'football') {
+          ctx.room.footballMode = sanitizeFootballMode(payload.footballMode)
+          const allowed = getAllowedRounds(ctx.room.sportId, ctx.room.footballMode)
+          if (!allowed.includes(ctx.room.roundsPerTeam)) {
+            ctx.room.roundsPerTeam = getDefaultRounds(
+              ctx.room.sportId,
+              ctx.room.footballMode,
+              ctx.room.mode
+            )
+          }
         }
-        ctx.room.mode = payload.mode
-        if (payload.mode === '1v1' && ctx.room.players.length === 2) {
-          ctx.room.players[0].team = 'A'
-          ctx.room.players[1].team = 'B'
+
+        if (payload?.mode && (payload.mode === '1v1' || payload.mode === '2v2')) {
+          const nextPerTeam = requiredPerTeam(payload.mode)
+          if (ctx.room.players.length > nextPerTeam * 2) {
+            reply?.({ ok: false, error: 'Há jogadores demais na sala para mudar para 1×1.' })
+            return
+          }
+          ctx.room.mode = payload.mode
+          if (payload.mode === '1v1' && ctx.room.players.length === 2) {
+            ctx.room.players[0].team = 'A'
+            ctx.room.players[1].team = 'B'
+          }
         }
-      }
 
-      const allowedRounds = ctx.room.sportId === 'fencing' ? [5, 10, 15] : [3, 5, 7]
-      if (payload?.roundsPerTeam && allowedRounds.includes(Number(payload.roundsPerTeam))) {
-        ctx.room.roundsPerTeam = Number(payload.roundsPerTeam)
-      }
+        const allowedRounds = getAllowedRounds(ctx.room.sportId, ctx.room.footballMode)
+        if (payload?.roundsPerTeam && allowedRounds.includes(Number(payload.roundsPerTeam))) {
+          ctx.room.roundsPerTeam = Number(payload.roundsPerTeam)
+        }
 
-      const snap = this.toSnapshot(ctx.room)
-      reply?.({ ok: true, room: snap })
-      this.io.to(ctx.room.code).emit('room:state', snap)
-    })
+        const snap = this.toSnapshot(ctx.room)
+        reply?.({ ok: true, room: snap })
+        this.io.to(ctx.room.code).emit('room:state', snap)
+      }
+    )
 
     socket.on('room:toggle_ready', (arg1?: unknown, arg2?: AckFn) => {
       const ack = extractAck(arg1, arg2)
@@ -398,11 +530,7 @@ export class RoomManager {
         return
       }
 
-      if (room.sportId === 'fencing') {
-        this.fencing.startMatch(room)
-      } else {
-        this.football.startMatch(room)
-      }
+      this.startRoomMatch(room)
       ack?.({ ok: true, room: this.toSnapshot(room) })
     })
 
@@ -413,11 +541,13 @@ export class RoomManager {
       if (payload?.returnToLobby) {
         const hasDisconnect = room.players.some((p) => !p.connected)
         if (room.status === 'finished' || hasDisconnect || room.hostId === playerId) {
-          this.football.clearTimers(room)
-          this.fencing.clearTimers(room)
+          this.clearAllMatchTimers(room)
           this.clearAllGraceTimers(room)
           room.status = 'lobby'
           room.footballMatch = null
+          room.penaltyMatch = null
+          room.buttonSoccerMatch = null
+          room.scoreHeroMatch = null
           room.fencingMatch = null
           room.players = room.players.filter((p) => p.connected)
           room.players.forEach((p) => {
@@ -434,31 +564,75 @@ export class RoomManager {
       const teamA = room.players.filter((p) => p.team === 'A' && p.connected)
       const teamB = room.players.filter((p) => p.team === 'B' && p.connected)
       if (teamA.length !== perTeam || teamB.length !== perTeam) return
-      if (room.sportId === 'fencing') {
-        this.fencing.startMatch(room)
-      } else {
-        this.football.startMatch(room)
-      }
+      this.startRoomMatch(room)
     })
 
-    // Eventos específicos do Futebol
+    // Eventos específicos do Futebol (Faltas & Goleiro)
     socket.on('football:glove_move', (payload: { gx: number; gy: number }) => {
       const ctx = this.getSession(socket)
-      if (!ctx || ctx.room.sportId !== 'football') return
+      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'freekicks') return
       this.football.handleGloveMove(ctx.room, socket, ctx.playerId, payload)
     })
 
     socket.on('football:shoot', (payload: FootballShotPayload) => {
       const ctx = this.getSession(socket)
-      if (!ctx || ctx.room.sportId !== 'football') return
+      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'freekicks') return
       this.football.handleShoot(ctx.room, socket, ctx.playerId, payload)
     })
 
     socket.on('football:resolve_shot', (payload: FootballResolvePayload) => {
       const ctx = this.getSession(socket)
-      if (!ctx || ctx.room.sportId !== 'football') return
+      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'freekicks') return
       this.football.handleResolveShot(ctx.room, socket, ctx.playerId, payload)
     })
+
+    // Eventos específicos de Pênaltis Online
+    socket.on('pen:glove_move', (payload: { gx: number; gy: number }) => {
+      const ctx = this.getSession(socket)
+      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'penalties') return
+      this.penalty.handleGloveMove(ctx.room, socket, ctx.playerId, payload)
+    })
+
+    socket.on('pen:shoot', (payload: PenaltyShotPayload) => {
+      const ctx = this.getSession(socket)
+      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'penalties') return
+      this.penalty.handleShoot(ctx.room, socket, ctx.playerId, payload)
+    })
+
+    socket.on('pen:resolve_shot', (payload: PenaltyResolvePayload) => {
+      const ctx = this.getSession(socket)
+      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'penalties') return
+      this.penalty.handleResolveShot(ctx.room, socket, ctx.playerId, payload)
+    })
+
+    // Eventos específicos de Futebol de Botão Online
+    socket.on('bs:aim', (payload: { capId?: string; pullX?: number; pullY?: number }) => {
+      const ctx = this.getSession(socket)
+      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'button_soccer') return
+      this.buttonSoccer.handleAim(ctx.room, socket, ctx.playerId, payload)
+    })
+
+    socket.on('bs:shoot', (payload: { seq?: number; capId?: string; vx?: number; vy?: number }) => {
+      const ctx = this.getSession(socket)
+      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'button_soccer') return
+      this.buttonSoccer.handleShoot(ctx.room, socket, ctx.playerId, payload)
+    })
+
+    // Eventos específicos de Jogada de Mestre Online
+    socket.on('sh:progress', (payload: { stageIndex?: number; attempts?: number; touches?: number }) => {
+      const ctx = this.getSession(socket)
+      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'score_hero') return
+      this.scoreHero.handleProgress(ctx.room, ctx.playerId, payload)
+    })
+
+    socket.on(
+      'sh:stage_complete',
+      (payload: { stageIndex?: number; scored?: boolean; attempts?: number; touches?: number; stars?: number }) => {
+        const ctx = this.getSession(socket)
+        if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'score_hero') return
+        this.scoreHero.handleStageComplete(ctx.room, ctx.playerId, payload)
+      }
+    )
 
     // Eventos específicos da Esgrima Olímpica
     socket.on('fe:step', (payload: { dir: -1 | 1 }) => {
@@ -516,6 +690,15 @@ export class RoomManager {
       }
       if (room.footballMatch.phase === 'result' && room.footballMatch.lastResult) {
         socket.emit('football:round_result', room.footballMatch.lastResult)
+      }
+    }
+    if (room.status === 'playing' && room.penaltyMatch?.currentRound) {
+      socket.emit('pen:round_start', room.penaltyMatch.currentRound)
+      if (room.penaltyMatch.phase === 'flying' && room.penaltyMatch.lastShot) {
+        socket.emit('pen:shot_fired', room.penaltyMatch.lastShot)
+      }
+      if (room.penaltyMatch.phase === 'result' && room.penaltyMatch.lastResult) {
+        socket.emit('pen:round_result', room.penaltyMatch.lastResult)
       }
     }
   }
@@ -582,8 +765,7 @@ export class RoomManager {
     if (room.status === 'lobby') {
       room.players = room.players.filter((p) => p.id !== playerId)
       if (room.players.length === 0) {
-        this.football.clearTimers(room)
-        this.fencing.clearTimers(room)
+        this.clearAllMatchTimers(room)
         this.clearAllGraceTimers(room)
         this.rooms.delete(room.code)
         return
@@ -598,8 +780,7 @@ export class RoomManager {
 
     const anyConnected = room.players.some((p) => p.connected)
     if (!anyConnected) {
-      this.football.clearTimers(room)
-      this.fencing.clearTimers(room)
+      this.clearAllMatchTimers(room)
       this.clearAllGraceTimers(room)
       this.rooms.delete(room.code)
       return

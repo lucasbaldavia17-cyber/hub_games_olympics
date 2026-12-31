@@ -15,6 +15,9 @@ import {
 import { COUNTRIES, getCountryByCode } from '../shared/countries'
 import type { Country } from '../shared/types'
 import { FootballOnlineMatch } from '../games/football/online/FootballOnlineMatch'
+import { OnlinePenaltyMatch } from '../games/football/online/OnlinePenaltyMatch'
+import { OnlineButtonSoccerMatch } from '../games/football/online/OnlineButtonSoccerMatch'
+import { OnlineScoreHeroMatch } from '../games/football/online/OnlineScoreHeroMatch'
 import { FencingOnlineMatch } from '../games/fencing/FencingOnlineMatch'
 import {
   clearSavedOnlineRoom,
@@ -26,6 +29,11 @@ import {
 } from './socketClient'
 import {
   CLIENT_ONLINE_SPORTS,
+  getOnlineFootballModeMeta,
+  ONLINE_FOOTBALL_MODES,
+  type ButtonSoccerAimEvent,
+  type ButtonSoccerGoalEvent,
+  type ButtonSoccerShotEvent,
   type FencingOnlineAction,
   type FencingOnlineClash,
   type FencingWindupEvent,
@@ -33,9 +41,16 @@ import {
   type FootballRoundResult,
   type FootballRoundSetup,
   type FootballShotPayload,
+  type OnlineFootballMode,
   type OnlineSportId,
+  type PenaltyResolvePayload,
+  type PenaltyRoundResult,
+  type PenaltyRoundSetup,
+  type PenaltyShotPayload,
   type RoomMode,
   type RoomSnapshot,
+  type ScoreHeroPlayerProgress,
+  type ScoreHeroStageSummary,
   type TeamId,
 } from './types'
 import './online.css'
@@ -77,6 +92,7 @@ interface OnlineArenaProps {
   muted: boolean
   initialRoomCode?: string
   initialSport?: OnlineSportId
+  arenaScope?: 'all' | 'football'
   onToggleMute: () => void
   onSelectCountry: (code: string) => void
   onClearInitialRoomCode?: () => void
@@ -88,11 +104,13 @@ export function OnlineArena({
   muted,
   initialRoomCode = '',
   initialSport = 'football',
+  arenaScope = 'all',
   onToggleMute,
   onSelectCountry,
   onClearInitialRoomCode,
   onClose,
 }: OnlineArenaProps) {
+  const isFootballOnly = arenaScope === 'football'
   const [connStatus, setConnStatus] = useState<ConnStatus>('connecting')
   const [clientId] = useState<string>(() => getOrCreateClientId())
   const [name, setName] = useState(() => {
@@ -102,9 +120,10 @@ export function OnlineArena({
       return ''
     }
   })
-  const [sportId, setSportId] = useState<OnlineSportId>(initialSport)
+  const [sportId, setSportId] = useState<OnlineSportId>(isFootballOnly ? 'football' : initialSport)
+  const [footballMode, setFootballMode] = useState<OnlineFootballMode>('freekicks')
   const [createMode, setCreateMode] = useState<RoomMode>('1v1')
-  const [createRounds, setCreateRounds] = useState<number>(initialSport === 'fencing' ? 5 : 5)
+  const [createRounds, setCreateRounds] = useState<number>(5)
   const [joinCode, setJoinCode] = useState(initialRoomCode.toUpperCase())
   const [entryTab, setEntryTab] = useState<'create' | 'join'>(initialRoomCode ? 'join' : 'create')
   const [room, setRoom] = useState<RoomSnapshot | null>(null)
@@ -116,11 +135,26 @@ export function OnlineArena({
   const readyTimeoutRef = useRef<number | null>(null)
   const autoJoinAttemptedRef = useRef('')
 
-  // Eventos em tempo real da partida de futebol
+  // Eventos em tempo real da partida de futebol (Faltas & Goleiro)
   const [liveGlove, setLiveGlove] = useState({ gx: 0, gy: 1.15 })
   const [roundEvent, setRoundEvent] = useState<FootballRoundSetup | null>(null)
   const [shotEvent, setShotEvent] = useState<FootballShotPayload | null>(null)
   const [resultEvent, setResultEvent] = useState<FootballRoundResult | null>(null)
+
+  // Eventos em tempo real de Pênaltis Online
+  const [penLiveGlove, setPenLiveGlove] = useState({ gx: 0, gy: 1.15 })
+  const [penRoundEvent, setPenRoundEvent] = useState<PenaltyRoundSetup | null>(null)
+  const [penShotEvent, setPenShotEvent] = useState<PenaltyShotPayload | null>(null)
+  const [penResultEvent, setPenResultEvent] = useState<PenaltyRoundResult | null>(null)
+
+  // Eventos em tempo real de Futebol de Botão Online
+  const [bsAimEvent, setBsAimEvent] = useState<ButtonSoccerAimEvent | null>(null)
+  const [bsShotEvent, setBsShotEvent] = useState<ButtonSoccerShotEvent | null>(null)
+  const [bsGoalEvent, setBsGoalEvent] = useState<ButtonSoccerGoalEvent | null>(null)
+
+  // Eventos em tempo real de Jogada de Mestre Online
+  const [shProgressMap, setShProgressMap] = useState<Record<string, ScoreHeroPlayerProgress>>({})
+  const [shStageSummary, setShStageSummary] = useState<ScoreHeroStageSummary | null>(null)
 
   // Eventos em tempo real da Esgrima Olímpica
   const [feLivePos, setFeLivePos] = useState<{ xA: number; xB: number } | null>(null)
@@ -196,6 +230,14 @@ export function OnlineArena({
         setRoundEvent(null)
         setShotEvent(null)
         setResultEvent(null)
+        setPenRoundEvent(null)
+        setPenShotEvent(null)
+        setPenResultEvent(null)
+        setBsAimEvent(null)
+        setBsShotEvent(null)
+        setBsGoalEvent(null)
+        setShProgressMap({})
+        setShStageSummary(null)
         setFeLivePos(null)
         setFeWindup(null)
         setFeClash(null)
@@ -215,6 +257,44 @@ export function OnlineArena({
     }
     const onRoundResult = (res: FootballRoundResult) => {
       setResultEvent(res)
+    }
+    const onPenRoundStart = (r: PenaltyRoundSetup) => {
+      setPenRoundEvent(r)
+      setPenShotEvent(null)
+      setPenResultEvent(null)
+      setPenLiveGlove({ gx: 0, gy: 1.15 })
+    }
+    const onPenGloveUpdate = (g: { gx: number; gy: number }) => {
+      setPenLiveGlove(g)
+    }
+    const onPenShotFired = (s: PenaltyShotPayload) => {
+      setPenShotEvent(s)
+    }
+    const onPenRoundResult = (res: PenaltyRoundResult) => {
+      setPenResultEvent(res)
+    }
+    const onBsTurnStart = () => {
+      setBsAimEvent(null)
+    }
+    const onBsAim = (a: ButtonSoccerAimEvent) => {
+      setBsAimEvent(a)
+    }
+    const onBsShotFired = (s: ButtonSoccerShotEvent) => {
+      setBsShotEvent(s)
+      setBsAimEvent(null)
+    }
+    const onBsGoal = (g: ButtonSoccerGoalEvent) => {
+      setBsGoalEvent(g)
+    }
+    const onShStageStart = () => {
+      setShProgressMap({})
+      setShStageSummary(null)
+    }
+    const onShProgress = (p: { stageIndex: number; player: ScoreHeroPlayerProgress }) => {
+      setShProgressMap((prev) => ({ ...prev, [p.player.playerId]: p.player }))
+    }
+    const onShStageResult = (summary: ScoreHeroStageSummary) => {
+      setShStageSummary(summary)
     }
     const onFePos = (p: { xA: number; xB: number }) => {
       setFeLivePos(p)
@@ -259,6 +339,17 @@ export function OnlineArena({
     socket.on('football:glove_update', onGloveUpdate)
     socket.on('football:shot_fired', onShotFired)
     socket.on('football:round_result', onRoundResult)
+    socket.on('pen:round_start', onPenRoundStart)
+    socket.on('pen:glove_update', onPenGloveUpdate)
+    socket.on('pen:shot_fired', onPenShotFired)
+    socket.on('pen:round_result', onPenRoundResult)
+    socket.on('bs:turn_start', onBsTurnStart)
+    socket.on('bs:aim', onBsAim)
+    socket.on('bs:shot_fired', onBsShotFired)
+    socket.on('bs:goal', onBsGoal)
+    socket.on('sh:stage_start', onShStageStart)
+    socket.on('sh:progress', onShProgress)
+    socket.on('sh:stage_result', onShStageResult)
     socket.on('fe:pos', onFePos)
     socket.on('fe:windup', onFeWindup)
     socket.on('fe:clash', onFeClash)
@@ -273,6 +364,17 @@ export function OnlineArena({
       socket.off('football:glove_update', onGloveUpdate)
       socket.off('football:shot_fired', onShotFired)
       socket.off('football:round_result', onRoundResult)
+      socket.off('pen:round_start', onPenRoundStart)
+      socket.off('pen:glove_update', onPenGloveUpdate)
+      socket.off('pen:shot_fired', onPenShotFired)
+      socket.off('pen:round_result', onPenRoundResult)
+      socket.off('bs:turn_start', onBsTurnStart)
+      socket.off('bs:aim', onBsAim)
+      socket.off('bs:shot_fired', onBsShotFired)
+      socket.off('bs:goal', onBsGoal)
+      socket.off('sh:stage_start', onShStageStart)
+      socket.off('sh:progress', onShProgress)
+      socket.off('sh:stage_result', onShStageResult)
       socket.off('fe:pos', onFePos)
       socket.off('fe:windup', onFeWindup)
       socket.off('fe:clash', onFeClash)
@@ -344,7 +446,8 @@ export function OnlineArena({
         clientId,
         name: cleanName,
         countryCode: country.code,
-        sportId,
+        sportId: isFootballOnly ? 'football' : sportId,
+        footballMode,
         mode: createMode,
         roundsPerTeam: createRounds,
       },
@@ -403,6 +506,14 @@ export function OnlineArena({
     setRoundEvent(null)
     setShotEvent(null)
     setResultEvent(null)
+    setPenRoundEvent(null)
+    setPenShotEvent(null)
+    setPenResultEvent(null)
+    setBsAimEvent(null)
+    setBsShotEvent(null)
+    setBsGoalEvent(null)
+    setShProgressMap({})
+    setShStageSummary(null)
     setFeLivePos(null)
     setFeWindup(null)
     setFeClash(null)
@@ -442,7 +553,8 @@ export function OnlineArena({
 
   const handleShareInvite = async () => {
     if (!room) return
-    const sportLabel = room.sportId === 'fencing' ? 'Esgrima Olímpica' : 'Futebol'
+    const fbMeta = getOnlineFootballModeMeta(room.footballMode)
+    const sportLabel = room.sportId === 'fencing' ? 'Esgrima Olímpica' : `Futebol (${fbMeta.name})`
     if (navigator.share) {
       try {
         await navigator.share({
@@ -469,6 +581,37 @@ export function OnlineArena({
   const handleResolveShot = useCallback((payload: FootballResolvePayload) => {
     getMultiplayerSocket().emit('football:resolve_shot', payload)
   }, [])
+
+  const handlePenGloveMove = useCallback((gx: number, gy: number) => {
+    getMultiplayerSocket().emit('pen:glove_move', { gx, gy })
+  }, [])
+
+  const handlePenShoot = useCallback((payload: PenaltyShotPayload) => {
+    getMultiplayerSocket().emit('pen:shoot', payload)
+  }, [])
+
+  const handlePenResolveShot = useCallback((payload: PenaltyResolvePayload) => {
+    getMultiplayerSocket().emit('pen:resolve_shot', payload)
+  }, [])
+
+  const handleBsAim = useCallback((capId: string, pullX: number, pullY: number) => {
+    getMultiplayerSocket().emit('bs:aim', { capId, pullX, pullY })
+  }, [])
+
+  const handleBsShoot = useCallback((payload: { seq: number; capId: string; vx: number; vy: number }) => {
+    getMultiplayerSocket().emit('bs:shoot', payload)
+  }, [])
+
+  const handleShProgress = useCallback((payload: { stageIndex: number; attempts: number; touches: number }) => {
+    getMultiplayerSocket().emit('sh:progress', payload)
+  }, [])
+
+  const handleShStageComplete = useCallback(
+    (payload: { stageIndex: number; scored: boolean; attempts: number; touches: number; stars: number }) => {
+      getMultiplayerSocket().emit('sh:stage_complete', payload)
+    },
+    []
+  )
 
   const handleRematch = useCallback((returnToLobby: boolean) => {
     getMultiplayerSocket().emit('room:rematch', { returnToLobby })
@@ -506,8 +649,63 @@ export function OnlineArena({
     )
   }
 
-  // === TELA DE PARTIDA AO VIVO (FUTEBOL) ===
+  // === TELA DE PARTIDA AO VIVO (FUTEBOL — 4 MODOS!) ===
   if (room && (room.status === 'playing' || room.status === 'finished') && room.sportId === 'football') {
+    if (room.footballMode === 'penalties') {
+      return (
+        <OnlinePenaltyMatch
+          room={room}
+          myId={clientId}
+          muted={muted}
+          liveGlove={penLiveGlove}
+          roundEvent={penRoundEvent}
+          shotEvent={penShotEvent}
+          resultEvent={penResultEvent}
+          onToggleMute={onToggleMute}
+          onGloveMove={handlePenGloveMove}
+          onShoot={handlePenShoot}
+          onResolveShot={handlePenResolveShot}
+          onRematch={handleRematch}
+          onLeave={handleLeaveRoom}
+        />
+      )
+    }
+
+    if (room.footballMode === 'button_soccer') {
+      return (
+        <OnlineButtonSoccerMatch
+          room={room}
+          myId={clientId}
+          muted={muted}
+          bsAimEvent={bsAimEvent}
+          bsShotEvent={bsShotEvent}
+          bsGoalEvent={bsGoalEvent}
+          onToggleMute={onToggleMute}
+          onAim={handleBsAim}
+          onShoot={handleBsShoot}
+          onRematch={handleRematch}
+          onLeave={handleLeaveRoom}
+        />
+      )
+    }
+
+    if (room.footballMode === 'score_hero') {
+      return (
+        <OnlineScoreHeroMatch
+          room={room}
+          myId={clientId}
+          muted={muted}
+          shProgressMap={shProgressMap}
+          shStageSummary={shStageSummary}
+          onToggleMute={onToggleMute}
+          onProgress={handleShProgress}
+          onStageComplete={handleShStageComplete}
+          onRematch={handleRematch}
+          onLeave={handleLeaveRoom}
+        />
+      )
+    }
+
     return (
       <FootballOnlineMatch
         room={room}
@@ -544,12 +742,14 @@ export function OnlineArena({
       getMultiplayerSocket().emit('room:switch_team', { team: target, code: room.code, clientId })
     }
 
-    const updateConfig = (patch: { mode?: RoomMode; roundsPerTeam?: number }) => {
+    const updateConfig = (patch: { mode?: RoomMode; roundsPerTeam?: number; footballMode?: OnlineFootballMode }) => {
       setError('')
       getMultiplayerSocket().emit('room:update_config', patch, (res?: { ok: boolean; error?: string }) => {
         if (res && !res.ok && res.error) setError(res.error)
       })
     }
+
+    const fbMeta = getOnlineFootballModeMeta(room.footballMode)
 
     const handleToggleReady = () => {
       if (readyPending) return
@@ -616,7 +816,7 @@ export function OnlineArena({
             <div className="on-invite-top">
               <div className="on-room-code-wrap">
                 <span className="on-room-code-label">
-                  Código da Sala • {room.sportId === 'fencing' ? 'Esgrima' : 'Futebol'} {room.mode === '2v2' ? '2×2' : '1×1'}
+                  Código da Sala • {room.sportId === 'fencing' ? 'Esgrima' : `${fbMeta.icon} ${fbMeta.name}`} • {room.mode === '2v2' ? '2×2' : '1×1'}
                 </span>
                 <span className="on-room-code">{room.code}</span>
               </div>
@@ -695,6 +895,23 @@ export function OnlineArena({
 
           {error && <div className="on-error-bar">{error}</div>}
 
+          {room.sportId === 'football' && (
+            <div className="on-fb-lobby-modes oh-glass">
+              {ONLINE_FOOTBALL_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  disabled={!isHost}
+                  className={`on-fb-lobby-mode-btn ${room.footballMode === m.id ? 'active' : ''}`}
+                  style={{ opacity: !isHost && room.footballMode !== m.id ? 0.55 : 1, cursor: isHost ? 'pointer' : 'default' }}
+                  onClick={() => updateConfig({ footballMode: m.id })}
+                >
+                  {m.icon} {m.name}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="on-teams-grid">
             {(['A', 'B'] as TeamId[]).map((tid) => {
               const list = tid === 'A' ? teamA : teamB
@@ -755,13 +972,13 @@ export function OnlineArena({
                   ))}
                 </div>
                 <div className="on-seg-group">
-                  {(room.sportId === 'fencing' ? [5, 10, 15] : [3, 5, 7]).map((n) => (
+                  {(room.sportId === 'fencing' ? [5, 10, 15] : fbMeta.allowedRounds).map((n) => (
                     <button
                       key={n}
                       className={`on-seg-btn ${room.roundsPerTeam === n ? 'active' : ''}`}
                       onClick={() => updateConfig({ roundsPerTeam: n })}
                     >
-                      {room.sportId === 'fencing' ? `${n} toq.` : `${n} cob.`}
+                      {room.sportId === 'fencing' ? `${n} toq.` : `${n} ${fbMeta.roundsUnit}`}
                     </button>
                   ))}
                 </div>
@@ -770,7 +987,7 @@ export function OnlineArena({
               <div style={{ fontSize: 13, color: '#cbd5e1' }}>
                 {room.sportId === 'fencing'
                   ? `${room.roundsPerTeam} toques para vencer • ${room.mode === '2v2' ? 'Revezamento 2×2 a cada 2 toques' : 'Duelo 1×1 por reflexo'}`
-                  : `${room.roundsPerTeam} cobranças por time • ${room.mode === '2v2' ? 'Revezamento completo (A1×B1, B1×A1, A2×B2, B2×A2)' : 'Chutes e defesas alternados'}`}
+                  : `${fbMeta.icon} ${fbMeta.name} • ${room.roundsPerTeam} ${fbMeta.roundsUnit} • ${room.mode === '2v2' ? 'Duplas 2×2' : 'Duelo 1×1'}`}
               </div>
             )}
 
@@ -813,8 +1030,18 @@ export function OnlineArena({
         </div>
 
         <div className="on-hero-header">
-          <h1><Globe size={30} style={{ verticalAlign: 'middle', marginRight: 8, color: '#38bdf8' }} />Arena Online</h1>
-          <p>Crie uma sala, gere o link de convite e enfrente amigos em tempo real no PC ou celular!</p>
+          <h1>
+            {isFootballOnly ? (
+              <>⚽ Arena Online • Futebol</>
+            ) : (
+              <><Globe size={30} style={{ verticalAlign: 'middle', marginRight: 8, color: '#38bdf8' }} />Arena Online</>
+            )}
+          </h1>
+          <p>
+            {isFootballOnly
+              ? 'Escolha um dos 4 modos de futebol, crie sua sala e desafie amigos em 1×1 ou 2×2!'
+              : 'Crie uma sala, gere o link de convite e enfrente amigos em tempo real no PC ou celular!'}
+          </p>
         </div>
 
         {joiningInvite && (
@@ -852,29 +1079,57 @@ export function OnlineArena({
           </div>
         </div>
 
-        <div className="on-sports-row">
-          {CLIENT_ONLINE_SPORTS.map((sp) => (
-            <button
-              key={sp.id}
-              className={`on-sport-pill ${sportId === sp.id ? 'active' : ''}`}
-              disabled={!sp.available}
-              onClick={() => {
-                setSportId(sp.id)
-                setCreateRounds(sp.id === 'fencing' ? (createMode === '2v2' ? 10 : 5) : 5)
-              }}
-            >
-              <div className="on-sport-pill-head">
-                <span>{sp.shortName}</span>
-                {sp.available ? (
-                  <span className="on-live-tag">DISPONÍVEL</span>
-                ) : (
-                  <span className="on-soon-tag">EM BREVE</span>
-                )}
-              </div>
-              <span style={{ fontSize: 12, color: '#cbd5e1' }}>{sp.description}</span>
-            </button>
-          ))}
-        </div>
+        {!isFootballOnly && (
+          <div className="on-sports-row">
+            {CLIENT_ONLINE_SPORTS.map((sp) => (
+              <button
+                key={sp.id}
+                className={`on-sport-pill ${sportId === sp.id ? 'active' : ''}`}
+                disabled={!sp.available}
+                onClick={() => {
+                  setSportId(sp.id)
+                  const fbM = getOnlineFootballModeMeta(footballMode)
+                  setCreateRounds(sp.id === 'fencing' ? (createMode === '2v2' ? 10 : 5) : fbM.defaultRounds)
+                }}
+              >
+                <div className="on-sport-pill-head">
+                  <span>{sp.shortName}</span>
+                  {sp.available ? (
+                    <span className="on-live-tag">DISPONÍVEL</span>
+                  ) : (
+                    <span className="on-soon-tag">EM BREVE</span>
+                  )}
+                </div>
+                <span style={{ fontSize: 12, color: '#cbd5e1' }}>{sp.description}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {(isFootballOnly || sportId === 'football') && (
+          <div className="on-fb-modes-grid">
+            {ONLINE_FOOTBALL_MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={`on-fb-mode-card ${footballMode === m.id ? 'active' : ''}`}
+                style={footballMode === m.id ? { borderColor: m.accent } : undefined}
+                onClick={() => {
+                  setFootballMode(m.id)
+                  setCreateRounds(m.defaultRounds)
+                }}
+              >
+                <div className="on-fb-mode-head">
+                  <span className="on-fb-mode-title" style={footballMode === m.id ? { color: m.accent } : undefined}>
+                    <span>{m.icon}</span> {m.name}
+                  </span>
+                  <span className={m.badge === 'NOVO' ? 'on-live-tag' : 'on-soon-tag'}>{m.badge}</span>
+                </div>
+                <span className="on-fb-mode-desc">{m.description}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="on-mobile-tabs oh-glass">
           <button
@@ -912,15 +1167,24 @@ export function OnlineArena({
               </div>
             </div>
             <div className="on-field">
-              <label>{sportId === 'fencing' ? 'Toques para vencer' : 'Cobranças por time'}</label>
+              <label>
+                {sportId === 'fencing' && !isFootballOnly
+                  ? 'Toques para vencer'
+                  : getOnlineFootballModeMeta(footballMode).roundsLabel}
+              </label>
               <div className="on-seg-group">
-                {(sportId === 'fencing' ? [5, 10, 15] : [3, 5, 7]).map((n) => (
+                {(sportId === 'fencing' && !isFootballOnly
+                  ? [5, 10, 15]
+                  : getOnlineFootballModeMeta(footballMode).allowedRounds
+                ).map((n) => (
                   <button
                     key={n}
                     className={`on-seg-btn ${createRounds === n ? 'active' : ''}`}
                     onClick={() => setCreateRounds(n)}
                   >
-                    {sportId === 'fencing' ? `${n} toq.` : n}
+                    {sportId === 'fencing' && !isFootballOnly
+                      ? `${n} toq.`
+                      : `${n} ${getOnlineFootballModeMeta(footballMode).roundsUnit}`}
                   </button>
                 ))}
               </div>

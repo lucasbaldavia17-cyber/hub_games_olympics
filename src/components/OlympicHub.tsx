@@ -19,7 +19,7 @@ interface OlympicHubProps {
   onSelectCountry: (code: string) => void
   onOpenSport: (id: SportId) => void
   onOpenFootballMode: (mode: FootballModeId) => void
-  onOpenOnline: (sport?: OnlineSportId) => void
+  onOpenOnline: (sport?: OnlineSportId, scope?: 'all' | 'football') => void
   onOpenMedalTable: () => void
   onToggleMute: () => void
 }
@@ -78,9 +78,9 @@ const FOOTBALL_CARDS: FootballCardDef[] = [
   },
   {
     id: 'online',
-    title: 'Online 1×1 / 2×2',
-    subtitle: 'Salas com convite • Chutes e defesas em tempo real!',
-    cat: 'Multiplayer',
+    title: 'Arena Online Futebol',
+    subtitle: '1×1 e 2×2 • Faltas, Pênaltis, Botão e Jogada de Mestre!',
+    cat: '4 Modos • Online',
     accent: '#4ade80',
     badge: 'ONLINE',
     badgeType: 'online',
@@ -124,7 +124,7 @@ export function OlympicHub({
   const handleOpenFootballCard = (id: FootballModeId | 'online') => {
     olympicAudio.unlock()
     olympicAudio.playTick(800)
-    if (id === 'online') onOpenOnline('football')
+    if (id === 'online') onOpenOnline('football', 'football')
     else onOpenFootballMode(id)
   }
 

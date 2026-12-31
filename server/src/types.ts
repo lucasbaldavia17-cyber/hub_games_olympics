@@ -1,5 +1,7 @@
 export type OnlineSportId = 'football' | 'fencing' | 'javelin' | 'triple_jump'
 
+export type OnlineFootballMode = 'freekicks' | 'penalties' | 'button_soccer' | 'score_hero'
+
 export type RoomMode = '1v1' | '2v2'
 
 export type TeamId = 'A' | 'B'
@@ -138,6 +140,195 @@ export interface FootballMatchState {
   winnerTeam: TeamId | null
 }
 
+// === DISPUTA DE PÊNALTIS ONLINE ===
+export type PenaltyStyle = 'placed' | 'power' | 'panenka'
+
+export type PenaltyOutcome = 'goal' | 'saved_catch' | 'saved_parry' | 'post' | 'miss' | 'timeout'
+
+export interface PenaltyRoundSetup {
+  roundIndex: number
+  turnNumber: number
+  totalRegularTurns: number
+  isSuddenDeath: boolean
+  kickingTeam: TeamId
+  defendingTeam: TeamId
+  kickerId: string
+  kickerName: string
+  kickerCountry: string
+  keeperId: string
+  keeperName: string
+  keeperCountry: string
+  skyTheme: SkyTheme
+  shotClockMs: number
+  startedAt: number
+}
+
+export interface PenaltyShotPayload {
+  roundIndex: number
+  style: PenaltyStyle
+  targetX: number
+  targetY: number
+  vel: { x: number; y: number; z: number }
+  speedKmh: number
+  accuracy: number
+}
+
+export interface PenaltyResolvePayload {
+  roundIndex: number
+  outcome: PenaltyOutcome
+  gloveX: number
+  gloveY: number
+  isTopCorner?: boolean
+  fallback?: boolean
+}
+
+export interface PenaltyRoundResult {
+  roundIndex: number
+  kickingTeam: TeamId
+  kickerId: string
+  keeperId: string
+  outcome: PenaltyOutcome
+  isGoal: boolean
+  label: string
+  sublabel: string
+  speedKmh: number
+  style: PenaltyStyle
+  gloveX: number
+  gloveY: number
+  isTopCorner: boolean
+  scoreA: number
+  scoreB: number
+  historyA: PenaltyOutcome[]
+  historyB: PenaltyOutcome[]
+  matchOver: boolean
+  winnerTeam: TeamId | null
+}
+
+export interface PenaltyMatchState {
+  phase: 'aiming' | 'flying' | 'result' | 'finished'
+  roundsPerTeam: number
+  scoreA: number
+  scoreB: number
+  historyA: PenaltyOutcome[]
+  historyB: PenaltyOutcome[]
+  currentRound: PenaltyRoundSetup | null
+  lastShot: PenaltyShotPayload | null
+  lastResult: PenaltyRoundResult | null
+  winnerTeam: TeamId | null
+}
+
+// === FUTEBOL DE BOTÃO ONLINE ===
+export interface OnlineCapPiece {
+  id: string
+  team: TeamId
+  number: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  radius: number
+  mass: number
+}
+
+export interface OnlineTableBall {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  radius: number
+  mass: number
+  rot: number
+}
+
+export interface ButtonSoccerAimEvent {
+  shooterId: string
+  capId: string
+  pullX: number
+  pullY: number
+}
+
+export interface ButtonSoccerShotEvent {
+  seq: number
+  turnNumber: number
+  shooterId: string
+  shooterTeam: TeamId
+  capId: string
+  vx: number
+  vy: number
+  startCaps: OnlineCapPiece[]
+  startBall: OnlineTableBall
+}
+
+export interface ButtonSoccerGoalEvent {
+  seq: number
+  scoredBy: TeamId
+  scoreA: number
+  scoreB: number
+  matchOver: boolean
+  winnerTeam: TeamId | null
+}
+
+export interface ButtonSoccerMatchState {
+  phase: 'aiming' | 'simulating' | 'goal_pause' | 'finished'
+  targetGoals: number
+  scoreA: number
+  scoreB: number
+  turnNumber: number
+  turnTeam: TeamId
+  activePlayerId: string
+  activePlayerName: string
+  activePlayerCountry: string
+  turnClockMs: number
+  turnStartedAt: number
+  caps: OnlineCapPiece[]
+  ball: OnlineTableBall
+  lastScoredBy: TeamId | null
+  lastShot: ButtonSoccerShotEvent | null
+  winnerTeam: TeamId | null
+  seq: number
+}
+
+// === JOGADA DE MESTRE ONLINE ===
+export interface ScoreHeroPlayerProgress {
+  playerId: string
+  team: TeamId
+  name: string
+  countryCode: string
+  status: 'playing' | 'scored' | 'skipped'
+  attempts: number
+  touches: number
+  stars: number
+  stagePoints: number
+  finishedAt: number | null
+}
+
+export interface ScoreHeroStageSummary {
+  stageIndex: number
+  levelId: number
+  teamAPoints: number
+  teamBPoints: number
+  firstScorerId: string | null
+  firstScorerTeam: TeamId | null
+  results: ScoreHeroPlayerProgress[]
+}
+
+export interface ScoreHeroMatchState {
+  phase: 'playing_stage' | 'stage_result' | 'finished'
+  totalStages: number
+  stageIndex: number
+  levelIds: number[]
+  currentLevelId: number
+  stageClockMs: number
+  stageStartedAt: number
+  scoreA: number
+  scoreB: number
+  starsA: number
+  starsB: number
+  progress: Record<string, ScoreHeroPlayerProgress>
+  lastStageSummary: ScoreHeroStageSummary | null
+  winnerTeam: TeamId | null
+}
+
 export type FencingOnlineAction = 'lunge' | 'parry' | 'feint'
 
 export type FencingWindupState = 'windup_lunge' | 'windup_feint' | 'parry' | 'vulnerable' | 'idle'
@@ -213,24 +404,32 @@ export interface FencingMatchState {
 export interface RoomSnapshot {
   code: string
   sportId: OnlineSportId
+  footballMode: OnlineFootballMode
   mode: RoomMode
   roundsPerTeam: number
   status: RoomStatus
   hostId: string
   players: RoomPlayer[]
   footballMatch: FootballMatchState | null
+  penaltyMatch: PenaltyMatchState | null
+  buttonSoccerMatch: ButtonSoccerMatchState | null
+  scoreHeroMatch: ScoreHeroMatchState | null
   fencingMatch: FencingMatchState | null
 }
 
 export interface InternalRoom {
   code: string
   sportId: OnlineSportId
+  footballMode: OnlineFootballMode
   mode: RoomMode
   roundsPerTeam: number
   status: RoomStatus
   hostId: string
   players: RoomPlayer[]
   footballMatch: FootballMatchState | null
+  penaltyMatch: PenaltyMatchState | null
+  buttonSoccerMatch: ButtonSoccerMatchState | null
+  scoreHeroMatch: ScoreHeroMatchState | null
   fencingMatch: FencingMatchState | null
   createdAt: number
   shotClockTimer: NodeJS.Timeout | null
@@ -238,6 +437,8 @@ export interface InternalRoom {
   nextTurnTimer: NodeJS.Timeout | null
   graceTimers: Map<string, NodeJS.Timeout>
   turnIndex: number
+  bsTurnIndexA: number
+  bsTurnIndexB: number
   feStateA: FencingLiveFighterState
   feStateB: FencingLiveFighterState
   feClashSeq: number

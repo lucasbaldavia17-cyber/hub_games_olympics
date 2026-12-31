@@ -108,6 +108,7 @@ export default function App() {
     return Boolean(extractRoomCodeFromUrl()) || loadSavedOnlineRoom() !== null
   })
   const [onlineSport, setOnlineSport] = useState<OnlineSportId>('football')
+  const [onlineScope, setOnlineScope] = useState<'all' | 'football'>('all')
 
   useEffect(() => {
     olympicAudio.setMuted(save.muted)
@@ -175,8 +176,9 @@ export default function App() {
     setActiveSport(null)
   }, [])
 
-  const openOnline = useCallback((sport: OnlineSportId = 'football') => {
+  const openOnline = useCallback((sport: OnlineSportId = 'football', scope: 'all' | 'football' = 'all') => {
     setOnlineSport(sport)
+    setOnlineScope(scope)
     setOnlineArenaOpen(true)
   }, [])
 
@@ -200,6 +202,7 @@ export default function App() {
         muted={save.muted}
         initialRoomCode={initialRoomCode}
         initialSport={onlineSport}
+        arenaScope={onlineScope}
         onToggleMute={handleToggleMute}
         onSelectCountry={handleSelectCountry}
         onClearInitialRoomCode={clearRoomFromUrl}
@@ -216,7 +219,7 @@ export default function App() {
         muted={save.muted}
         onToggleMute={handleToggleMute}
         onBackToHub={backToHub}
-        onOpenOnline={() => openOnline('football')}
+        onOpenOnline={() => openOnline('football', 'football')}
         onOpenMode={handleOpenFootballMode}
         onRecordResult={(score, forced) => handleRecordResult('football', score, forced)}
       />
