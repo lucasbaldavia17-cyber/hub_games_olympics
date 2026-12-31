@@ -11,9 +11,11 @@ import type { OnlineSportId } from './multiplayer/types'
 import { olympicAudio } from './shared/audio'
 import { getCountryByCode } from './shared/countries'
 import { loadOlympicSave, recordSportPerformance, saveOlympicSave } from './shared/olympicStore'
-import type { MedalType, OlympicSave, ResultNotification, SportId } from './shared/types'
+import type { FootballModeId, HubTab, MedalType, OlympicSave, ResultNotification, SportId } from './shared/types'
 
 const ACTIVE_SPORT_KEY = 'hub-olimpico-active-sport-v1'
+const HUB_TAB_KEY = 'hub-olimpico-tab-v1'
+const FOOTBALL_MODE_KEY = 'hub-olimpico-football-mode-v1'
 
 function extractRoomCodeFromUrl(): string {
   try {
@@ -48,9 +50,49 @@ function saveActiveSport(id: SportId | null): void {
   }
 }
 
+function loadSavedHubTab(): HubTab {
+  try {
+    const raw = localStorage.getItem(HUB_TAB_KEY)
+    if (raw === 'football' || raw === 'olympic') return raw
+  } catch {
+    // ignora
+  }
+  return 'olympic'
+}
+
+function saveHubTab(tab: HubTab): void {
+  try {
+    localStorage.setItem(HUB_TAB_KEY, tab)
+  } catch {
+    // ignora
+  }
+}
+
+function loadSavedFootballMode(): FootballModeId {
+  try {
+    const raw = localStorage.getItem(FOOTBALL_MODE_KEY)
+    if (raw === 'freekicks' || raw === 'goalkeeper' || raw === 'penalties' || raw === 'volley' || raw === 'juggling') {
+      return raw
+    }
+  } catch {
+    // ignora
+  }
+  return 'freekicks'
+}
+
+function saveFootballMode(mode: FootballModeId): void {
+  try {
+    localStorage.setItem(FOOTBALL_MODE_KEY, mode)
+  } catch {
+    // ignora
+  }
+}
+
 export default function App() {
   const [save, setSave] = useState<OlympicSave>(() => loadOlympicSave())
   const [initialRoomCode, setInitialRoomCode] = useState(() => extractRoomCodeFromUrl())
+  const [hubTab, setHubTab] = useState<HubTab>(() => loadSavedHubTab())
+  const [activeFootballMode, setActiveFootballMode] = useState<FootballModeId>(() => loadSavedFootballMode())
   const [activeSport, setActiveSport] = useState<SportId | null>(() => {
     return extractRoomCodeFromUrl() ? null : loadSavedSport()
   })
@@ -94,6 +136,21 @@ export default function App() {
       saveOlympicSave(next)
       return next
     })
+  }, [])
+
+  const handleChangeTab = useCallback((tab: HubTab) => {
+    saveHubTab(tab)
+    setHubTab(tab)
+  }, [])
+
+  const handleOpenFootballMode = useCallback((mode: FootballModeId) => {
+    setLastNotification(null)
+    saveHubTab('football')
+    saveFootballMode(mode)
+    saveActiveSport('football')
+    setHubTab('football')
+    setActiveFootballMode(mode)
+    setActiveSport('football')
   }, [])
 
   const handleRecordResult = useCallback(
@@ -148,10 +205,13 @@ export default function App() {
   if (activeSport === 'football') {
     return (
       <FootballGame
+        mode={activeFootballMode}
         country={country}
         muted={save.muted}
+        onToggleMute={handleToggleMute}
         onBackToHub={backToHub}
         onOpenOnline={() => openOnline('football')}
+        onOpenMode={handleOpenFootballMode}
         onRecordResult={(score, forced) => handleRecordResult('football', score, forced)}
       />
     )
@@ -198,6 +258,8 @@ export default function App() {
     <>
       <OlympicHub
         save={save}
+        activeTab={hubTab}
+        onChangeTab={handleChangeTab}
         lastNotification={lastNotification}
         onDismissNotification={() => setLastNotification(null)}
         onSelectCountry={handleSelectCountry}
@@ -206,7 +268,8 @@ export default function App() {
           saveActiveSport(id)
           setActiveSport(id)
         }}
-        onOpenOnline={() => openOnline('football')}
+        onOpenFootballMode={handleOpenFootballMode}
+        onOpenOnline={openOnline}
         onOpenMedalTable={() => setMedalTableOpen(true)}
         onToggleMute={handleToggleMute}
       />

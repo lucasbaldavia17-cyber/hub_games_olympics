@@ -2,68 +2,42 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { GameCanvas } from './components/GameCanvas'
 import { GoalkeeperMode } from './components/GoalkeeperMode'
 import { HudOverlay } from './components/HudOverlay'
+import { KeepieUppieMode } from './components/KeepieUppieMode'
+import { PenaltyShootoutMode } from './components/PenaltyShootoutMode'
+import { VolleyChallengeMode } from './components/VolleyChallengeMode'
 import type { GameEngine } from './game/engine'
 import type { ControlMode, GameMode, GameSnapshot, KickType, PracticeSettings } from './game/types'
-import type { Country, MedalType } from '../../shared/types'
+import type { Country, FootballModeId, MedalType } from '../../shared/types'
 import './football.css'
 
 interface FootballGameProps {
+  mode: FootballModeId
   country: Country
   muted: boolean
+  onToggleMute: () => void
   onBackToHub: () => void
   onOpenOnline: () => void
+  onOpenMode: (mode: FootballModeId) => void
   onRecordResult: (score: number, forcedMedal?: MedalType) => void
 }
 
-const GK_ACTIVE_KEY = 'magical-kicks-gk-active-v1'
-
-export function FootballGame({ country, muted, onBackToHub, onOpenOnline, onRecordResult }: FootballGameProps) {
+export function FootballGame({
+  mode,
+  country,
+  muted,
+  onToggleMute,
+  onBackToHub,
+  onOpenOnline,
+  onOpenMode,
+  onRecordResult,
+}: FootballGameProps) {
   const engineRef = useRef<GameEngine | null>(null)
   const [snap, setSnap] = useState<GameSnapshot | null>(null)
-  const [gkActive, setGkActive] = useState(() => {
-    try {
-      return localStorage.getItem(GK_ACTIVE_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
-  const [gkMuted, setGkMuted] = useState(muted)
   const reportedKeyRef = useRef<string>('')
-
-  const openGoalkeeper = useCallback(() => {
-    try {
-      localStorage.setItem(GK_ACTIVE_KEY, '1')
-    } catch {
-      // ignora
-    }
-    setGkActive(true)
-  }, [])
-
-  const closeGoalkeeper = useCallback(() => {
-    try {
-      localStorage.removeItem(GK_ACTIVE_KEY)
-    } catch {
-      // ignora
-    }
-    setGkActive(false)
-  }, [])
-
-  const handleBackToHub = useCallback(() => {
-    try {
-      localStorage.removeItem(GK_ACTIVE_KEY)
-    } catch {
-      // ignora
-    }
-    onBackToHub()
-  }, [onBackToHub])
 
   const handleEngineReady = useCallback((engine: GameEngine) => {
     engineRef.current = engine
   }, [])
-
-  useEffect(() => {
-    setGkMuted(muted)
-  }, [muted])
 
   useEffect(() => {
     const engine = engineRef.current
@@ -95,17 +69,17 @@ export function FootballGame({ country, muted, onBackToHub, onOpenOnline, onReco
     [onRecordResult]
   )
 
-  const handleStartGame = useCallback((mode: GameMode, cupIdx?: number) => {
+  const handleStartGame = useCallback((gMode: GameMode, cupIdx?: number) => {
     reportedKeyRef.current = ''
-    engineRef.current?.startGame(mode, cupIdx)
+    engineRef.current?.startGame(gMode, cupIdx)
   }, [])
 
   const handleGoToTitle = useCallback(() => {
     engineRef.current?.goToTitle()
   }, [])
 
-  const handleSetControlMode = useCallback((mode: ControlMode) => {
-    engineRef.current?.setControlMode(mode)
+  const handleSetControlMode = useCallback((cMode: ControlMode) => {
+    engineRef.current?.setControlMode(cMode)
   }, [])
 
   const handleSetKickType = useCallback((type: KickType) => {
@@ -114,8 +88,8 @@ export function FootballGame({ country, muted, onBackToHub, onOpenOnline, onReco
 
   const handleToggleMute = useCallback(() => {
     engineRef.current?.toggleMute()
-    setGkMuted((m) => !m)
-  }, [])
+    onToggleMute()
+  }, [onToggleMute])
 
   const handleNextShot = useCallback(() => {
     engineRef.current?.nextShot()
@@ -138,14 +112,50 @@ export function FootballGame({ country, muted, onBackToHub, onOpenOnline, onReco
     engineRef.current?.resetPracticeShot()
   }, [])
 
-  if (gkActive) {
+  if (mode === 'goalkeeper') {
     return (
       <GoalkeeperMode
         country={country}
-        muted={gkMuted}
-        onToggleMute={handleToggleMute}
-        onBackToFootballMenu={closeGoalkeeper}
-        onBackToHub={handleBackToHub}
+        muted={muted}
+        onToggleMute={onToggleMute}
+        onBackToFootballMenu={onBackToHub}
+        onBackToHub={onBackToHub}
+        onFinishScore={(score) => onRecordResult(score)}
+      />
+    )
+  }
+
+  if (mode === 'penalties') {
+    return (
+      <PenaltyShootoutMode
+        country={country}
+        muted={muted}
+        onToggleMute={onToggleMute}
+        onBackToFootball={onBackToHub}
+        onFinishScore={(score) => onRecordResult(score)}
+      />
+    )
+  }
+
+  if (mode === 'volley') {
+    return (
+      <VolleyChallengeMode
+        country={country}
+        muted={muted}
+        onToggleMute={onToggleMute}
+        onBackToFootball={onBackToHub}
+        onFinishScore={(score) => onRecordResult(score)}
+      />
+    )
+  }
+
+  if (mode === 'juggling') {
+    return (
+      <KeepieUppieMode
+        country={country}
+        muted={muted}
+        onToggleMute={onToggleMute}
+        onBackToFootball={onBackToHub}
         onFinishScore={(score) => onRecordResult(score)}
       />
     )
@@ -158,9 +168,9 @@ export function FootballGame({ country, muted, onBackToHub, onOpenOnline, onReco
         <HudOverlay
           snap={snap}
           country={country}
-          onBackToHub={handleBackToHub}
+          onBackToHub={onBackToHub}
           onStartGame={handleStartGame}
-          onStartGoalkeeper={openGoalkeeper}
+          onStartGoalkeeper={() => onOpenMode('goalkeeper')}
           onOpenOnline={onOpenOnline}
           onGoToTitle={handleGoToTitle}
           onSetControlMode={handleSetControlMode}

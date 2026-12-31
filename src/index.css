@@ -233,8 +233,8 @@ body,
 
 .oh-tabs {
   display: inline-flex;
-  gap: 4px;
-  padding: 4px;
+  gap: 6px;
+  padding: 5px;
   border-radius: 999px;
 }
 
@@ -243,18 +243,111 @@ body,
   background: transparent;
   color: #cbd5e1;
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   text-transform: uppercase;
-  padding: 7px 15px;
+  letter-spacing: 0.04em;
+  padding: 8px 18px;
   border-radius: 999px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.oh-tab:hover {
+  color: #fff;
 }
 
 .oh-tab.active {
   background: linear-gradient(135deg, #0ea5e9, #2563eb);
   color: #fff;
-  box-shadow: 0 2px 12px rgba(14, 165, 233, 0.45);
+  box-shadow: 0 4px 16px rgba(14, 165, 233, 0.45);
+}
+
+.oh-tab.oh-tab-football.active {
+  background: linear-gradient(135deg, #16a34a, #0f766e);
+  color: #fff;
+  box-shadow: 0 4px 16px rgba(22, 163, 74, 0.45);
+}
+
+.oh-tab-count {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.22);
+  color: #fde047;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  letter-spacing: 0.06em;
+}
+
+.oh-tab.active .oh-tab-count {
+  background: rgba(5, 46, 22, 0.45);
+  color: #fef08a;
+  border-color: rgba(254, 240, 138, 0.55);
+}
+
+/* Faixa de resumo da aba Futebol */
+.oh-football-strip {
+  max-width: 1120px;
+  margin: 0 auto 14px;
+  padding: 11px 16px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+.oh-football-strip-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.oh-fb-ball {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.oh-fb-strip-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.oh-fb-strip-sub {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.oh-football-strip-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.oh-fb-stat {
+  font-size: 12px;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.oh-fb-stat strong {
+  color: #4ade80;
+}
+
+.oh-ribbon-medal.inline {
+  position: static;
+  transform: none;
 }
 
 /* Poster Cards ilustrados */
@@ -264,6 +357,42 @@ body,
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
+}
+
+.oh-sports-grid.oh-grid-3,
+.oh-sports-grid.oh-football-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.oh-new-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+.oh-new-badge.new {
+  background: linear-gradient(90deg, #facc15, #fb923c);
+  color: #050b16;
+}
+
+.oh-new-badge.online {
+  background: linear-gradient(90deg, #4ade80, #22d3ee);
+  color: #052e16;
+}
+
+.oh-poster-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #cbd5e1;
 }
 
 .oh-poster-card {
@@ -799,7 +928,9 @@ body,
 }
 
 @media (max-width: 920px) {
-  .oh-sports-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .oh-sports-grid,
+  .oh-sports-grid.oh-grid-3,
+  .oh-sports-grid.oh-football-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .oh-event-targets { display: none; }
 }
 
@@ -834,9 +965,21 @@ body,
     font-size: 10px;
     padding: 3px 12px;
   }
-  .oh-sports-grid {
+  .oh-sports-grid,
+  .oh-sports-grid.oh-grid-3,
+  .oh-sports-grid.oh-football-grid {
     grid-template-columns: 1fr;
     gap: 10px;
+  }
+  .oh-tab {
+    font-size: 11px;
+    padding: 7px 12px;
+    gap: 5px;
+  }
+  .oh-football-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 10px 12px;
   }
   .oh-poster-art {
     height: 102px;

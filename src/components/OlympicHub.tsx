@@ -1,23 +1,91 @@
 import { useState } from 'react'
 import { Award, Globe, Play, Trophy, Volume2, VolumeX } from 'lucide-react'
+import { FootballArtwork } from '../games/football/components/FootballArtwork'
+import type { OnlineSportId } from '../multiplayer/types'
 import { olympicAudio } from '../shared/audio'
 import { COUNTRIES, getCountryByCode } from '../shared/countries'
 import { getPlayerMedalTotals } from '../shared/olympicStore'
 import { SPORTS, SPORTS_ORDER } from '../shared/sports'
-import type { MedalType, OlympicSave, ResultNotification, SportId } from '../shared/types'
+import type { FootballModeId, HubTab, MedalType, OlympicSave, ResultNotification, SportId } from '../shared/types'
 import { HubCanvasBackdrop } from './HubCanvasBackdrop'
 import { SportArtwork } from './SportArtwork'
 
 interface OlympicHubProps {
   save: OlympicSave
+  activeTab: HubTab
+  onChangeTab: (tab: HubTab) => void
   lastNotification: ResultNotification | null
   onDismissNotification: () => void
   onSelectCountry: (code: string) => void
   onOpenSport: (id: SportId) => void
-  onOpenOnline: () => void
+  onOpenFootballMode: (mode: FootballModeId) => void
+  onOpenOnline: (sport?: OnlineSportId) => void
   onOpenMedalTable: () => void
   onToggleMute: () => void
 }
+
+interface FootballCardDef {
+  id: FootballModeId | 'online'
+  title: string
+  subtitle: string
+  cat: string
+  accent: string
+  badge?: string
+  badgeType?: 'new' | 'online'
+}
+
+const FOOTBALL_CARDS: FootballCardDef[] = [
+  {
+    id: 'freekicks',
+    title: 'Cobrança de Faltas',
+    subtitle: 'Copas, Alvos & Treino • 5 chutes + efeito Roberto Carlos',
+    cat: 'Solo • 20 Fases',
+    accent: '#38bdf8',
+  },
+  {
+    id: 'goalkeeper',
+    title: 'Modo Goleiro',
+    subtitle: 'Duas luvinhas pro • Defenda faltas no mouse ou dedo',
+    cat: 'Reflexo • Defesa',
+    accent: '#a3e635',
+  },
+  {
+    id: 'penalties',
+    title: 'Disputa de Pênaltis',
+    subtitle: '5×5 + Morte Súbita • Bata e defenda alternando!',
+    cat: 'Duelo • 11m',
+    accent: '#facc15',
+    badge: 'NOVO',
+    badgeType: 'new',
+  },
+  {
+    id: 'volley',
+    title: 'Voleio & Bicicleta',
+    subtitle: '10 cruzamentos • Timing perfeito na grande área!',
+    cat: 'Ação • 1 Toque',
+    accent: '#fb923c',
+    badge: 'NOVO',
+    badgeType: 'new',
+  },
+  {
+    id: 'juggling',
+    title: 'Embaixadinha Pro',
+    subtitle: 'Bola 3D no ar • Aros dourados & combos até ×5!',
+    cat: 'Arcade • Freestyle',
+    accent: '#22d3ee',
+    badge: 'NOVO',
+    badgeType: 'new',
+  },
+  {
+    id: 'online',
+    title: 'Online 1×1 / 2×2',
+    subtitle: 'Salas com convite • Chutes e defesas em tempo real!',
+    cat: 'Multiplayer',
+    accent: '#4ade80',
+    badge: 'ONLINE',
+    badgeType: 'online',
+  },
+]
 
 function medalLabel(m: MedalType): string {
   if (m === 'gold') return '🥇 OURO'
@@ -28,10 +96,13 @@ function medalLabel(m: MedalType): string {
 
 export function OlympicHub({
   save,
+  activeTab,
+  onChangeTab,
   lastNotification,
   onDismissNotification,
   onSelectCountry,
   onOpenSport,
+  onOpenFootballMode,
   onOpenOnline,
   onOpenMedalTable,
   onToggleMute,
@@ -40,11 +111,21 @@ export function OlympicHub({
 
   const country = getCountryByCode(save.countryCode)
   const totals = getPlayerMedalTotals(save)
+  const footballRec = save.records.football
+  const footballMeta = SPORTS.football
+  const olympicSports = SPORTS_ORDER.filter((id) => id !== 'football')
 
   const handleOpen = (id: SportId) => {
     olympicAudio.unlock()
     olympicAudio.playTick(760)
     onOpenSport(id)
+  }
+
+  const handleOpenFootballCard = (id: FootballModeId | 'online') => {
+    olympicAudio.unlock()
+    olympicAudio.playTick(800)
+    if (id === 'online') onOpenOnline('football')
+    else onOpenFootballMode(id)
   }
 
   return (
@@ -131,75 +212,153 @@ export function OlympicHub({
 
       <section className="oh-hero">
         <div className="oh-game-emblem">
-          <h1 className="oh-hero-title">JOGOS OLÍMPICOS</h1>
+          <h1 className="oh-hero-title">
+            {activeTab === 'football' ? 'ARENA FUTEBOL' : 'JOGOS OLÍMPICOS'}
+          </h1>
           <div className="oh-hero-ribbon">
             {country.flag} {country.name.toUpperCase()} • PC &amp; CELULAR
           </div>
         </div>
+
+        <nav className="oh-tabs oh-glass" aria-label="Abas do Hub">
+          <button
+            type="button"
+            className={`oh-tab ${activeTab === 'olympic' ? 'active' : ''}`}
+            onClick={() => {
+              olympicAudio.playTick(680)
+              onChangeTab('olympic')
+            }}
+          >
+            🏅 Jogos Olímpicos
+          </button>
+          <button
+            type="button"
+            className={`oh-tab oh-tab-football ${activeTab === 'football' ? 'active' : ''}`}
+            onClick={() => {
+              olympicAudio.playTick(780)
+              onChangeTab('football')
+            }}
+          >
+            ⚽ Futebol
+            <span className="oh-tab-count">6 MODOS</span>
+          </button>
+        </nav>
       </section>
 
-      <div
-        className="oh-online-banner oh-glass"
-        onClick={() => {
-          olympicAudio.unlock()
-          olympicAudio.playTick(820)
-          onOpenOnline()
-        }}
-      >
-        <div className="oh-online-banner-left">
-          <div className="oh-online-icon">
-            <Globe size={24} />
-          </div>
-          <div>
-            <div className="oh-online-title">
-              Arena Online • 1×1 &amp; 2×2
-              <span className="on-live-tag">NOVO</span>
-            </div>
-            <div className="oh-online-sub">
-              Futebol e Esgrima disponíveis (1×1 e 2×2) • Atletismo em breve
-            </div>
-          </div>
-        </div>
-        <button className="oh-online-cta" type="button">
-          <Play size={14} fill="currentColor" /> Criar / Entrar na Sala
-        </button>
-      </div>
-
-      <main className="oh-sports-grid">
-        {SPORTS_ORDER.map((id) => {
-          const meta = SPORTS[id]
-          const rec = save.records[id]
-          return (
-            <article
-              key={id}
-              className="oh-poster-card oh-glass"
-              style={{ ['--card-accent' as string]: meta.color }}
-              onClick={() => handleOpen(id)}
-            >
-              <div className="oh-poster-art">
-                <SportArtwork id={id} />
-                {rec.medal !== 'none' && (
-                  <span className={`oh-ribbon-medal ${rec.medal}`}>{medalLabel(rec.medal)}</span>
-                )}
-                <span className="oh-poster-cat">{meta.categoryLabel.replace('Atletismo • ', '')}</span>
-                <div className="oh-poster-play-overlay">
-                  <span className="oh-poster-play-circle" style={{ background: meta.color }}>
-                    <Play size={22} fill="#050b16" color="#050b16" />
-                  </span>
+      {activeTab === 'olympic' ? (
+        <>
+          <div
+            className="oh-online-banner oh-glass"
+            onClick={() => {
+              olympicAudio.unlock()
+              olympicAudio.playTick(820)
+              onOpenOnline('fencing')
+            }}
+          >
+            <div className="oh-online-banner-left">
+              <div className="oh-online-icon">
+                <Globe size={24} />
+              </div>
+              <div>
+                <div className="oh-online-title">
+                  Arena Online • 1×1 &amp; 2×2
+                  <span className="on-live-tag">NOVO</span>
+                </div>
+                <div className="oh-online-sub">
+                  Futebol e Esgrima disponíveis (1×1 e 2×2) • Atletismo em breve
                 </div>
               </div>
+            </div>
+            <button className="oh-online-cta" type="button">
+              <Play size={14} fill="currentColor" /> Criar / Entrar na Sala
+            </button>
+          </div>
 
-              <div className="oh-poster-body">
-                <h2 className="oh-poster-title">{meta.name}</h2>
-                <div className="oh-poster-meta">
-                  <span className="pb">PB: <strong>{rec.bestLabel}</strong></span>
-                  <span className="or">🥇 {meta.goldLabel}</span>
-                </div>
+          <main className="oh-sports-grid oh-grid-3">
+            {olympicSports.map((id) => {
+              const meta = SPORTS[id]
+              const rec = save.records[id]
+              return (
+                <article
+                  key={id}
+                  className="oh-poster-card oh-glass"
+                  style={{ ['--card-accent' as string]: meta.color }}
+                  onClick={() => handleOpen(id)}
+                >
+                  <div className="oh-poster-art">
+                    <SportArtwork id={id} />
+                    {rec.medal !== 'none' && (
+                      <span className={`oh-ribbon-medal ${rec.medal}`}>{medalLabel(rec.medal)}</span>
+                    )}
+                    <span className="oh-poster-cat">{meta.categoryLabel.replace('Atletismo • ', '')}</span>
+                    <div className="oh-poster-play-overlay">
+                      <span className="oh-poster-play-circle" style={{ background: meta.color }}>
+                        <Play size={22} fill="#050b16" color="#050b16" />
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="oh-poster-body">
+                    <h2 className="oh-poster-title">{meta.name}</h2>
+                    <div className="oh-poster-meta">
+                      <span className="pb">PB: <strong>{rec.bestLabel}</strong></span>
+                      <span className="or">🥇 {meta.goldLabel}</span>
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+          </main>
+        </>
+      ) : (
+        <>
+          <div className="oh-football-strip oh-glass">
+            <div className="oh-football-strip-left">
+              <span className="oh-fb-ball">⚽</span>
+              <div>
+                <div className="oh-fb-strip-title">Recorde Geral do Futebol</div>
+                <div className="oh-fb-strip-sub">Todos os modos somam pontos para sua medalha olímpica!</div>
               </div>
-            </article>
-          )
-        })}
-      </main>
+            </div>
+            <div className="oh-football-strip-stats">
+              <span className="oh-fb-stat">PB: <strong>{footballRec.bestLabel}</strong></span>
+              <span className="oh-fb-stat">🥇 <strong>{footballMeta.goldLabel}</strong></span>
+              {footballRec.medal !== 'none' && (
+                <span className={`oh-ribbon-medal inline ${footballRec.medal}`}>{medalLabel(footballRec.medal)}</span>
+              )}
+            </div>
+          </div>
+
+          <main className="oh-sports-grid oh-football-grid">
+            {FOOTBALL_CARDS.map((card) => (
+              <article
+                key={card.id}
+                className="oh-poster-card oh-glass"
+                style={{ ['--card-accent' as string]: card.accent }}
+                onClick={() => handleOpenFootballCard(card.id)}
+              >
+                <div className="oh-poster-art">
+                  <FootballArtwork mode={card.id} />
+                  {card.badge && (
+                    <span className={`oh-new-badge ${card.badgeType ?? 'new'}`}>{card.badge}</span>
+                  )}
+                  <span className="oh-poster-cat">{card.cat}</span>
+                  <div className="oh-poster-play-overlay">
+                    <span className="oh-poster-play-circle" style={{ background: card.accent }}>
+                      <Play size={22} fill="#050b16" color="#050b16" />
+                    </span>
+                  </div>
+                </div>
+
+                <div className="oh-poster-body">
+                  <h2 className="oh-poster-title">{card.title}</h2>
+                  <p className="oh-poster-sub">{card.subtitle}</p>
+                </div>
+              </article>
+            ))}
+          </main>
+        </>
+      )}
     </div>
   )
 }
