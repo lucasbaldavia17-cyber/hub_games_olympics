@@ -12,6 +12,148 @@ export const BALL_RADIUS_2D = 16
 export const POST_RADIUS_2D = 9
 export const MAX_SHOT_SPEED = 1120
 export const MAX_PULL_DIST = 140
+export const CAP_MASS = 2.8
+export const GIANT_CAP_RADIUS = 42
+export const GIANT_CAP_MASS = 6.5
+export const TURBO_SPEED_MULT = 1.42
+export const MAGNET_DURATION = 0.75
+export const MAGNET_ACCEL = 420
+export const ORB_RADIUS = 20
+export const MAX_POWER_CHARGES = 2
+
+export type ButtonSoccerPower = 'turbo' | 'giant' | 'magnet' | 'freeze'
+
+export type ButtonSoccerPowerCounts = Record<ButtonSoccerPower, number>
+
+export interface ButtonSoccerOrb {
+  id: string
+  power: ButtonSoccerPower
+  x: number
+  y: number
+  radius: number
+}
+
+export interface ButtonSoccerPowerMeta {
+  id: ButtonSoccerPower
+  label: string
+  icon: string
+  color: string
+  desc: string
+}
+
+export const BUTTON_SOCCER_POWERS: ButtonSoccerPowerMeta[] = [
+  { id: 'turbo', label: 'Turbo', icon: '💥', color: '#fb923c', desc: 'Chute 1.42× explosivo!' },
+  { id: 'giant', label: 'Gigante', icon: '🛡️', color: '#4ade80', desc: 'Botão gigante neste turno' },
+  { id: 'magnet', label: 'Imã', icon: '🧲', color: '#22d3ee', desc: 'Curva a bola para o gol' },
+  { id: 'freeze', label: 'Gelo', icon: '❄️', color: '#93c5fd', desc: 'Congela 1 rival no próx. turno' },
+]
+
+export function createInitialPowerCounts(): ButtonSoccerPowerCounts {
+  return { turbo: 1, giant: 1, magnet: 1, freeze: 1 }
+}
+
+export interface ActivePowerRuntime {
+  power: ButtonSoccerPower | null
+  shooterTeam: 'player' | 'ai'
+  shooterCapId: string | null
+  magnetTimeLeft: number
+  turboBoosted: boolean
+  frozenTargetCapId: string | null
+  orb: ButtonSoccerOrb | null
+  collectedOrb: ButtonSoccerOrb | null
+}
+
+export function createPowerRuntime(
+  power: ButtonSoccerPower | null,
+  shooterTeam: 'player' | 'ai',
+  shooterCapId: string | null,
+  orb: ButtonSoccerOrb | null
+): ActivePowerRuntime {
+  return {
+    power,
+    shooterTeam,
+    shooterCapId,
+    magnetTimeLeft: 0,
+    turboBoosted: false,
+    frozenTargetCapId: null,
+    orb: orb ? { ...orb } : null,
+    collectedOrb: null,
+  }
+}
+
+export function applyShotPower(
+  cap: CapPiece,
+  vx: number,
+  vy: number,
+  power: ButtonSoccerPower | null
+): { vx: number; vy: number } {
+  if (power === 'giant') {
+    cap.radius = GIANT_CAP_RADIUS
+    cap.mass = GIANT_CAP_MASS
+  }
+  if (power === 'turbo') {
+    return { vx: vx * TURBO_SPEED_MULT, vy: vy * TURBO_SPEED_MULT }
+  }
+  return { vx, vy }
+}
+
+export function restoreCapSizes(caps: CapPiece[]): void {
+  for (const c of caps) {
+    c.radius = CAP_RADIUS
+    c.mass = CAP_MASS
+  }
+}
+
+export function resolveFrozenCapAfterShot(
+  power: ButtonSoccerPower | null,
+  shooterTeam: 'player' | 'ai',
+  frozenTargetCapId: string | null,
+  caps: CapPiece[],
+  ball: TableBall
+): string | null {
+  if (power !== 'freeze') return null
+  if (frozenTargetCapId) {
+    const exists = caps.some((c) => c.id === frozenTargetCapId && c.team !== shooterTeam)
+    if (exists) return frozenTargetCapId
+  }
+  // Se não atingiu diretamente um rival, congela o rival mais próximo da bola!
+  let closest: CapPiece | null = null
+  let bestDist = Infinity
+  for (const c of caps) {
+    if (c.team === shooterTeam) continue
+    const d = Math.hypot(c.x - ball.x, c.y - ball.y)
+    if (d < bestDist) {
+      bestDist = d
+      closest = c
+    }
+  }
+  return closest?.id ?? null
+}
+
+export function spawnMidfieldOrb(
+  caps: CapPiece[],
+  ball: TableBall,
+  seq: number
+): ButtonSoccerOrb {
+  const powerList: ButtonSoccerPower[] = ['turbo', 'giant', 'magnet', 'freeze']
+  const power = powerList[(seq * 3 + Math.floor(Math.random() * 4)) % powerList.length]
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const x = PITCH_W * 0.28 + Math.random() * PITCH_W * 0.44
+    const y = 78 + Math.random() * (PITCH_H - 156)
+    if (Math.hypot(x - ball.x, y - ball.y) < ball.radius + ORB_RADIUS + 46) continue
+    const overlaps = caps.some((c) => Math.hypot(x - c.x, y - c.y) < c.radius + ORB_RADIUS + 34)
+    if (!overlaps) {
+      return { id: `orb-${seq}-${attempt}`, power, x, y, radius: ORB_RADIUS }
+    }
+  }
+  return {
+    id: `orb-${seq}-fb`,
+    power,
+    x: PITCH_W * 0.5,
+    y: ball.y > PITCH_H * 0.5 ? PITCH_H * 0.24 : PITCH_H * 0.76,
+    radius: ORB_RADIUS,
+  }
+}
 
 export interface CapPiece {
   id: string
@@ -41,6 +183,7 @@ export interface ButtonSoccerEvents {
   onWallHit?: (intensity: number) => void
   onPostHit?: (intensity: number) => void
   onGoal?: (scoredBy: 'player' | 'ai') => void
+  onOrbCollect?: (orb: ButtonSoccerOrb) => void
 }
 
 export function createKickoffBoard(): { caps: CapPiece[]; ball: TableBall } {
@@ -157,7 +300,8 @@ export function stepButtonSoccer(
   caps: CapPiece[],
   ball: TableBall,
   events: ButtonSoccerEvents = {},
-  goalAlreadyScored = false
+  goalAlreadyScored = false,
+  powerRuntime?: ActivePowerRuntime
 ): { isSettled: boolean; scoredBy: 'player' | 'ai' | null } {
   const substeps = 8
   const h = dt / substeps
@@ -171,8 +315,21 @@ export function stepButtonSoccer(
   let hitBallMax = 0
   let hitWallMax = 0
   let hitPostMax = 0
+  let collectedOrbEvent: ButtonSoccerOrb | null = null
 
   for (let s = 0; s < substeps; s++) {
+    // 0. Força magnética determinística curvando a bola rumo ao gol rival
+    if (powerRuntime && powerRuntime.power === 'magnet' && powerRuntime.magnetTimeLeft > 0) {
+      powerRuntime.magnetTimeLeft = Math.max(0, powerRuntime.magnetTimeLeft - h)
+      const targetX = powerRuntime.shooterTeam === 'player' ? PITCH_W + 18 : -18
+      const targetY = PITCH_H * 0.5
+      const dx = targetX - ball.x
+      const dy = targetY - ball.y
+      const dist = Math.hypot(dx, dy) || 1
+      ball.vx += (dx / dist) * MAGNET_ACCEL * h
+      ball.vy += (dy / dist) * MAGNET_ACCEL * h
+    }
+
     // 1. Integra posições
     for (const c of caps) {
       c.x += c.vx * h
@@ -190,14 +347,69 @@ export function stepButtonSoccer(
     for (let i = 0; i < caps.length; i++) {
       for (let j = i + 1; j < caps.length; j++) {
         const hit = resolveCircleCollision(caps[i], caps[j], 0.86)
-        if (hit > hitCapMax) hitCapMax = hit
+        if (hit > 0) {
+          if (hit > hitCapMax) hitCapMax = hit
+          if (
+            powerRuntime &&
+            powerRuntime.power === 'freeze' &&
+            !powerRuntime.frozenTargetCapId
+          ) {
+            const a = caps[i]
+            const b = caps[j]
+            if (a.id === powerRuntime.shooterCapId && b.team !== powerRuntime.shooterTeam) {
+              powerRuntime.frozenTargetCapId = b.id
+            } else if (b.id === powerRuntime.shooterCapId && a.team !== powerRuntime.shooterTeam) {
+              powerRuntime.frozenTargetCapId = a.id
+            }
+          }
+        }
       }
     }
 
     // 3. Colisão botão-bola
     for (const c of caps) {
-      const hit = resolveCircleCollision(c, ball, 0.92)
-      if (hit > hitBallMax) hitBallMax = hit
+      const isTurboShooter =
+        powerRuntime?.power === 'turbo' &&
+        !powerRuntime.turboBoosted &&
+        c.id === powerRuntime.shooterCapId
+      const rest = isTurboShooter ? 1.15 : 0.92
+      const hit = resolveCircleCollision(c, ball, rest)
+      if (hit > 0) {
+        if (hit > hitBallMax) hitBallMax = hit
+        if (isTurboShooter && powerRuntime) {
+          powerRuntime.turboBoosted = true
+        }
+        if (
+          powerRuntime &&
+          powerRuntime.power === 'magnet' &&
+          powerRuntime.magnetTimeLeft === 0 &&
+          c.id === powerRuntime.shooterCapId
+        ) {
+          powerRuntime.magnetTimeLeft = MAGNET_DURATION
+        }
+      }
+    }
+
+    // 3.5 Coleta de Orbe de Poder
+    if (powerRuntime?.orb && !powerRuntime.collectedOrb) {
+      const orb = powerRuntime.orb
+      let picked = false
+      if (Math.hypot(ball.x - orb.x, ball.y - orb.y) <= ball.radius + orb.radius) {
+        picked = true
+      } else {
+        for (const c of caps) {
+          if (c.team !== powerRuntime.shooterTeam) continue
+          if (Math.hypot(c.x - orb.x, c.y - orb.y) <= c.radius + orb.radius) {
+            picked = true
+            break
+          }
+        }
+      }
+      if (picked) {
+        powerRuntime.collectedOrb = { ...orb }
+        powerRuntime.orb = null
+        collectedOrbEvent = powerRuntime.collectedOrb
+      }
     }
 
     // 4. Paredes para botões (não entram na rede!)
@@ -288,6 +500,7 @@ export function stepButtonSoccer(
   if (hitBallMax > 0.08) events.onBallHit?.(hitBallMax)
   if (hitWallMax > 0.12) events.onWallHit?.(hitWallMax)
   if (hitPostMax > 0.12) events.onPostHit?.(hitPostMax)
+  if (collectedOrbEvent) events.onOrbCollect?.(collectedOrbEvent)
   if (scoredBy) events.onGoal?.(scoredBy)
 
   let isSettled = true
@@ -335,14 +548,16 @@ function segmentClearOfCaps(
 export function chooseAiMove(
   caps: CapPiece[],
   ball: TableBall,
-  difficulty = 0.65
+  difficulty = 0.65,
+  frozenCapId?: string | null
 ): { capId: string; vx: number; vy: number } {
-  const aiCaps = caps.filter((c) => c.team === 'ai')
+  const aiCaps = caps.filter((c) => c.team === 'ai' && c.id !== frozenCapId)
+  const pool = aiCaps.length > 0 ? aiCaps : caps.filter((c) => c.team === 'ai')
   const goalX = 0
   const goalY = PITCH_H * 0.5 + (Math.random() - 0.5) * 90
 
   let bestScore = -Infinity
-  let best = { capId: aiCaps[0].id, vx: -500, vy: 0 }
+  let best = { capId: pool[0].id, vx: -500, vy: 0 }
 
   const addCandidate = (cap: CapPiece, dirX: number, dirY: number, speed: number, score: number) => {
     if (score > bestScore) {
@@ -357,7 +572,7 @@ export function chooseAiMove(
     }
   }
 
-  for (const cap of aiCaps) {
+  for (const cap of pool) {
     // 1. Chute direto alinhado (botão -> bola -> gol do jogador)
     const toGoalDx = goalX - ball.x
     const toGoalDy = goalY - ball.y

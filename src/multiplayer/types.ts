@@ -216,6 +216,18 @@ export interface PenaltyMatchState {
 }
 
 // === FUTEBOL DE BOTÃO ONLINE ===
+export type ButtonSoccerPower = 'turbo' | 'giant' | 'magnet' | 'freeze'
+
+export type ButtonSoccerPowerCounts = Record<ButtonSoccerPower, number>
+
+export interface ButtonSoccerOrb {
+  id: string
+  power: ButtonSoccerPower
+  x: number
+  y: number
+  radius: number
+}
+
 export interface OnlineCapPiece {
   id: string
   team: TeamId
@@ -243,6 +255,7 @@ export interface ButtonSoccerAimEvent {
   capId: string
   pullX: number
   pullY: number
+  power?: ButtonSoccerPower | null
 }
 
 export interface ButtonSoccerShotEvent {
@@ -253,6 +266,8 @@ export interface ButtonSoccerShotEvent {
   capId: string
   vx: number
   vy: number
+  power: ButtonSoccerPower | null
+  orb: ButtonSoccerOrb | null
   startCaps: OnlineCapPiece[]
   startBall: OnlineTableBall
 }
@@ -280,6 +295,11 @@ export interface ButtonSoccerMatchState {
   turnStartedAt: number
   caps: OnlineCapPiece[]
   ball: OnlineTableBall
+  powersA: ButtonSoccerPowerCounts
+  powersB: ButtonSoccerPowerCounts
+  frozenCapId: string | null
+  frozenForTeam: TeamId | null
+  orb: ButtonSoccerOrb | null
   lastScoredBy: TeamId | null
   lastShot: ButtonSoccerShotEvent | null
   winnerTeam: TeamId | null
@@ -463,7 +483,7 @@ export const ONLINE_FOOTBALL_MODES: OnlineFootballModeMeta[] = [
     icon: '🔵',
     accent: '#fb923c',
     badge: 'NOVO',
-    description: 'Mesa 5×5 estilo Soccer Stars com estilingue ao vivo e física sincronizada!',
+    description: 'Mesa 5×5 com PODERES (Turbo, Gigante, Imã e Gelo) e estilingue ao vivo!',
     roundsLabel: 'Gols para vencer',
     roundsUnit: 'gols',
     allowedRounds: [2, 3, 5],

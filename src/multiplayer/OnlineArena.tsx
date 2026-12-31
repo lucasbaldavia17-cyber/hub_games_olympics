@@ -33,6 +33,7 @@ import {
   ONLINE_FOOTBALL_MODES,
   type ButtonSoccerAimEvent,
   type ButtonSoccerGoalEvent,
+  type ButtonSoccerPower,
   type ButtonSoccerShotEvent,
   type FencingOnlineAction,
   type FencingOnlineClash,
@@ -594,13 +595,16 @@ export function OnlineArena({
     getMultiplayerSocket().emit('pen:resolve_shot', payload)
   }, [])
 
-  const handleBsAim = useCallback((capId: string, pullX: number, pullY: number) => {
-    getMultiplayerSocket().emit('bs:aim', { capId, pullX, pullY })
+  const handleBsAim = useCallback((capId: string, pullX: number, pullY: number, power?: ButtonSoccerPower | null) => {
+    getMultiplayerSocket().emit('bs:aim', { capId, pullX, pullY, power })
   }, [])
 
-  const handleBsShoot = useCallback((payload: { seq: number; capId: string; vx: number; vy: number }) => {
-    getMultiplayerSocket().emit('bs:shoot', payload)
-  }, [])
+  const handleBsShoot = useCallback(
+    (payload: { seq: number; capId: string; vx: number; vy: number; power?: ButtonSoccerPower | null }) => {
+      getMultiplayerSocket().emit('bs:shoot', payload)
+    },
+    []
+  )
 
   const handleShProgress = useCallback((payload: { stageIndex: number; attempts: number; touches: number }) => {
     getMultiplayerSocket().emit('sh:progress', payload)

@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, RotateCcw, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { soundEngine } from '../game/audio'
 import { drawOlympicSoccerBall } from '../game/ballRenderer'
 import {
+  applyShotPower,
+  BUTTON_SOCCER_POWERS,
+  createPowerRuntime,
   GOAL_DEPTH,
   GOAL_HALF_H,
   MAX_PULL_DIST,
@@ -11,6 +14,9 @@ import {
   PITCH_W,
   POST_RADIUS_2D,
   stepButtonSoccer,
+  type ActivePowerRuntime,
+  type ButtonSoccerOrb,
+  type ButtonSoccerPower,
   type CapPiece,
   type TableBall,
 } from '../game/buttonSoccerPhysics'
@@ -40,8 +46,14 @@ interface OnlineButtonSoccerMatchProps {
   bsShotEvent: ButtonSoccerShotEvent | null
   bsGoalEvent: ButtonSoccerGoalEvent | null
   onToggleMute: () => void
-  onAim: (capId: string, pullX: number, pullY: number) => void
-  onShoot: (payload: { seq: number; capId: string; vx: number; vy: number }) => void
+  onAim: (capId: string, pullX: number, pullY: number, power?: ButtonSoccerPower | null) => void
+  onShoot: (payload: {
+    seq: number
+    capId: string
+    vx: number
+    vy: number
+    power?: ButtonSoccerPower | null
+  }) => void
   onRematch: (returnToLobby: boolean) => void
   onLeave: () => void
 }
@@ -51,6 +63,10 @@ interface BoardTransform {
   ox: number
   oy: number
   scale: number
+}
+
+function getPowerMeta(power: ButtonSoccerPower | null | undefined) {
+  return BUTTON_SOCCER_POWERS.find((p) => p.id === power) ?? null
 }
 
 function toLocalCaps(list: OnlineCapPiece[]): CapPiece[] {
@@ -77,6 +93,8 @@ export function OnlineButtonSoccerMatch({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [clockSec, setClockSec] = useState(20)
   const [goalBanner, setGoalBanner] = useState<{ text: string; sub: string; color: string } | null>(null)
+  const [selectedPower, setSelectedPower] = useState<ButtonSoccerPower | null>(null)
+  const [powerToast, setPowerToast] = useState<{ text: string; color: string } | null>(null)
 
   const matchRef = useRef(match)
   const myIdRef = useRef(myId)
@@ -86,12 +104,25 @@ export function OnlineButtonSoccerMatch({
   const lastAimEmitRef = useRef(0)
   const appliedShotSeqRef = useRef(0)
   const appliedGoalSeqRef = useRef(0)
+  const toastTimerRef = useRef<number | null>(null)
 
   matchRef.current = match
   myIdRef.current = myId
   aimEventRef.current = bsAimEvent
   onAimRef.current = onAim
   onShootRef.current = onShoot
+
+  const showPowerToast = useCallback((text: string, color: string) => {
+    setPowerToast({ text, color })
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = window.setTimeout(() => setPowerToast(null), 1800)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+    }
+  }, [])
 
   const teamACountry = getCountryByCode(room.players.find((p) => p.team === 'A')?.countryCode ?? 'BRA')
   const teamBCountry = getCountryByCode(room.players.find((p) => p.team === 'B')?.countryCode ?? 'ARG')
@@ -101,7 +132,12 @@ export function OnlineButtonSoccerMatch({
     h: 540,
     time: 0,
     caps: match ? toLocalCaps(match.caps) : ([] as CapPiece[]),
-    ball: match ? ({ ...match.ball } as TableBall) : ({ x: PITCH_W * 0.5, y: PITCH_H * 0.5, vx: 0, vy: 0, radius: 16, mass: 1, rot: 0 } as TableBall),
+    ball: match
+      ? ({ ...match.ball } as TableBall)
+      : ({ x: PITCH_W * 0.5, y: PITCH_H * 0.5, vx: 0, vy: 0, radius: 16, mass: 1, rot: 0 } as TableBall),
+    orb: match?.orb ? ({ ...match.orb } as ButtonSoccerOrb) : (null as ButtonSoccerOrb | null),
+    selectedPower: null as ButtonSoccerPower | null,
+    activeRuntime: null as ActivePowerRuntime | null,
     simulatingLocal: false,
     dragCapId: null as string | null,
     dragCurrX: 0,
@@ -113,7 +149,10 @@ export function OnlineButtonSoccerMatch({
     lastHitSoundAt: 0,
   })
 
-  // Relógio do turno
+  useEffect(() => {
+    stRef.current.selectedPower = selectedPower
+  }, [selectedPower])
+
   useEffect(() => {
     if (!match || match.phase !== 'aiming') return
     const update = () => {
@@ -125,39 +164,54 @@ export function OnlineButtonSoccerMatch({
     return () => clearInterval(id)
   }, [match?.seq, match?.phase, match?.turnStartedAt, match?.turnClockMs])
 
-  // Sincroniza board autoritativo quando volta para aiming / kickoff
   useEffect(() => {
     if (!match) return
     if (match.phase === 'aiming') {
       const st = stRef.current
       st.caps = toLocalCaps(match.caps)
       st.ball = { ...match.ball }
+      st.orb = match.orb ? { ...match.orb } : null
+      st.activeRuntime = null
       st.simulatingLocal = false
       st.trail = []
       st.dragCapId = null
+      st.selectedPower = null
+      setSelectedPower(null)
       setGoalBanner(null)
     }
   }, [match?.seq, match?.phase])
 
-  // Disparo ao vivo vindo do servidor (para ambos animarem juntos em 60fps)
+  // Disparo ao vivo vindo do servidor
   useEffect(() => {
     if (!bsShotEvent || bsShotEvent.seq === appliedShotSeqRef.current) return
     appliedShotSeqRef.current = bsShotEvent.seq
     const st = stRef.current
     st.caps = toLocalCaps(bsShotEvent.startCaps)
     st.ball = { ...bsShotEvent.startBall }
+    st.orb = bsShotEvent.orb ? { ...bsShotEvent.orb } : null
     const cap = st.caps.find((c) => c.id === bsShotEvent.capId)
     if (cap) {
-      cap.vx = bsShotEvent.vx
-      cap.vy = bsShotEvent.vy
+      const applied = applyShotPower(cap, bsShotEvent.vx, bsShotEvent.vy, bsShotEvent.power)
+      cap.vx = applied.vx
+      cap.vy = applied.vy
+    }
+    const shooterLocal = bsShotEvent.shooterTeam === 'A' ? 'player' : 'ai'
+    st.activeRuntime = createPowerRuntime(bsShotEvent.power, shooterLocal, bsShotEvent.capId, st.orb)
+    if (bsShotEvent.power) {
+      const meta = getPowerMeta(bsShotEvent.power)
+      if (meta) {
+        showPowerToast(
+          `${meta.icon} TIME ${bsShotEvent.shooterTeam} USOU ${meta.label.toUpperCase()}!`,
+          meta.color
+        )
+      }
     }
     st.trail = []
     st.dragCapId = null
     st.simulatingLocal = true
     soundEngine.playTick(560)
-  }, [bsShotEvent])
+  }, [bsShotEvent, showPowerToast])
 
-  // Gol confirmado pelo servidor
   useEffect(() => {
     if (!bsGoalEvent || bsGoalEvent.seq === appliedGoalSeqRef.current) return
     appliedGoalSeqRef.current = bsGoalEvent.seq
@@ -183,8 +237,8 @@ export function OnlineButtonSoccerMatch({
   const computeTransform = (w: number, h: number): BoardTransform => {
     const rotated = h > w * 1.04
     const padX = rotated ? 16 : 32
-    const padTop = rotated ? 112 : 104
-    const padBot = rotated ? 28 : 26
+    const padTop = rotated ? 108 : 100
+    const padBot = rotated ? 86 : 82
     const availW = Math.max(200, w - padX * 2)
     const availH = Math.max(200, h - padTop - padBot)
     const fullW = PITCH_W + GOAL_DEPTH * 2
@@ -203,6 +257,16 @@ export function OnlineButtonSoccerMatch({
     const dy = (sy - tf.oy) / tf.scale
     if (tf.rotated) return { x: PITCH_W * 0.5 - dy, y: PITCH_H * 0.5 + dx }
     return { x: PITCH_W * 0.5 + dx, y: PITCH_H * 0.5 + dy }
+  }
+
+  const handleTogglePower = (id: ButtonSoccerPower) => {
+    const m = matchRef.current
+    if (!m || m.phase !== 'aiming' || m.activePlayerId !== myIdRef.current) return
+    const bag = m.turnTeam === 'A' ? m.powersA : m.powersB
+    if ((bag?.[id] ?? 0) <= 0) return
+    soundEngine.unlock()
+    soundEngine.playTick(760)
+    setSelectedPower((prev) => (prev === id ? null : id))
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -225,6 +289,11 @@ export function OnlineButtonSoccerMatch({
       }
     }
     if (!closest) return
+    if (m.frozenForTeam === m.turnTeam && m.frozenCapId === closest.id) {
+      soundEngine.playWallHit(0.5)
+      showPowerToast('❄️ Botão congelado neste turno!', '#93c5fd')
+      return
+    }
     st.dragCapId = closest.id
     st.dragCurrX = pos.x
     st.dragCurrY = pos.y
@@ -247,7 +316,7 @@ export function OnlineButtonSoccerMatch({
     const now = performance.now()
     if (cap && now - lastAimEmitRef.current >= 48) {
       lastAimEmitRef.current = now
-      onAimRef.current(cap.id, cap.x - pos.x, cap.y - pos.y)
+      onAimRef.current(cap.id, cap.x - pos.x, cap.y - pos.y, st.selectedPower)
     }
   }
 
@@ -272,7 +341,10 @@ export function OnlineButtonSoccerMatch({
       capId,
       vx: (pullX / pullDist) * speed,
       vy: (pullY / pullDist) * speed,
+      power: st.selectedPower,
     })
+    st.selectedPower = null
+    setSelectedPower(null)
   }
 
   useEffect(() => {
@@ -335,11 +407,18 @@ export function OnlineButtonSoccerMatch({
               soundEngine.playPostClang(Math.min(1, intensity))
               st.shake = 5
             },
+            onOrbCollect: (orb) => {
+              const meta = getPowerMeta(orb.power)
+              st.orb = null
+              soundEngine.playTacticalChime()
+              if (meta) showPowerToast(`⭐ +1 ${meta.icon} ${meta.label}!`, meta.color)
+            },
           },
-          false
+          false,
+          st.activeRuntime ?? undefined
         )
         st.trail.push({ x: st.ball.x, y: st.ball.y })
-        if (st.trail.length > 14) st.trail.shift()
+        if (st.trail.length > 16) st.trail.shift()
         if (res.isSettled) st.simulatingLocal = false
       }
 
@@ -360,7 +439,6 @@ export function OnlineButtonSoccerMatch({
       ctx.scale(tf.scale, tf.scale)
       ctx.translate(-PITCH_W * 0.5, -PITCH_H * 0.5)
 
-      // Moldura da mesa
       ctx.fillStyle = '#0f172a'
       ctx.strokeStyle = 'rgba(255,255,255,0.22)'
       ctx.lineWidth = 4
@@ -369,7 +447,6 @@ export function OnlineButtonSoccerMatch({
       ctx.fill()
       ctx.stroke()
 
-      // Gramado listrado
       ctx.fillStyle = '#15803d'
       ctx.fillRect(0, 0, PITCH_W, PITCH_H)
       const sw = PITCH_W / 10
@@ -380,7 +457,6 @@ export function OnlineButtonSoccerMatch({
         }
       }
 
-      // Linhas do campo
       ctx.strokeStyle = 'rgba(248, 250, 252, 0.78)'
       ctx.lineWidth = 4
       ctx.strokeRect(2, 2, PITCH_W - 4, PITCH_H - 4)
@@ -394,7 +470,6 @@ export function OnlineButtonSoccerMatch({
       ctx.strokeRect(0, (PITCH_H - 310) * 0.5, 148, 310)
       ctx.strokeRect(PITCH_W - 148, (PITCH_H - 310) * 0.5, 148, 310)
 
-      // Gols
       const gTop = PITCH_H * 0.5 - GOAL_HALF_H
       const gBot = PITCH_H * 0.5 + GOAL_HALF_H
       for (const gx of [-GOAL_DEPTH, PITCH_W]) {
@@ -413,13 +488,55 @@ export function OnlineButtonSoccerMatch({
         }
       }
 
-      // Rastro da bola
+      // Orbe coletável
+      if (st.orb) {
+        const meta = getPowerMeta(st.orb.power)
+        const pulse = 1 + Math.sin(st.time * 6) * 0.14
+        ctx.save()
+        ctx.translate(st.orb.x, st.orb.y)
+        ctx.strokeStyle = meta?.color ?? '#fde047'
+        ctx.lineWidth = 3
+        ctx.globalAlpha = 0.72
+        ctx.beginPath()
+        ctx.arc(0, 0, (st.orb.radius + 7) * pulse, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.globalAlpha = 1
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'
+        ctx.beginPath()
+        ctx.arc(0, 0, st.orb.radius, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+        if (tf.rotated) ctx.rotate(Math.PI * 0.5)
+        ctx.font = '18px sans-serif'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(meta?.icon ?? '⭐', 0, 1)
+        ctx.restore()
+      }
+
+      // Raio magnético do Imã
+      if (st.activeRuntime?.power === 'magnet' && st.activeRuntime.magnetTimeLeft > 0) {
+        const targetX = st.activeRuntime.shooterTeam === 'player' ? PITCH_W : 0
+        ctx.save()
+        ctx.strokeStyle = '#22d3ee'
+        ctx.lineWidth = 3.5
+        ctx.globalAlpha = 0.75
+        ctx.setLineDash([10, 8])
+        ctx.beginPath()
+        ctx.moveTo(st.ball.x, st.ball.y)
+        ctx.lineTo(targetX, PITCH_H * 0.5)
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.restore()
+      }
+
+      const isTurboTrail = st.activeRuntime?.power === 'turbo'
       if (st.trail.length > 1) {
         for (let i = 1; i < st.trail.length; i++) {
           const ratio = i / st.trail.length
-          ctx.strokeStyle = '#fef08a'
-          ctx.globalAlpha = ratio * 0.45
-          ctx.lineWidth = st.ball.radius * 1.15 * ratio
+          ctx.strokeStyle = isTurboTrail ? '#fb923c' : st.activeRuntime?.power === 'magnet' ? '#22d3ee' : '#fef08a'
+          ctx.globalAlpha = ratio * (isTurboTrail ? 0.72 : 0.45)
+          ctx.lineWidth = st.ball.radius * (isTurboTrail ? 1.55 : 1.15) * ratio
           ctx.lineCap = 'round'
           ctx.beginPath()
           ctx.moveTo(st.trail[i - 1].x, st.trail[i - 1].y)
@@ -429,19 +546,25 @@ export function OnlineButtonSoccerMatch({
         ctx.globalAlpha = 1
       }
 
-      // Prévia de mira (minha ou ao vivo do adversário!)
-      const drawAimGuide = (cap: CapPiece, pullX: number, pullY: number, isRemote: boolean) => {
+      const drawAimGuide = (
+        cap: CapPiece,
+        pullX: number,
+        pullY: number,
+        isRemote: boolean,
+        aimPower?: ButtonSoccerPower | null
+      ) => {
         const dist = Math.hypot(pullX, pullY)
         if (dist < 16) return
         const power = Math.min(1, dist / MAX_PULL_DIST)
-        const col = isRemote ? '#fbbf24' : power > 0.78 ? '#f43f5e' : power > 0.4 ? '#facc15' : '#4ade80'
+        const pm = getPowerMeta(aimPower)
+        const col = pm?.color ?? (isRemote ? '#fbbf24' : power > 0.78 ? '#f43f5e' : power > 0.4 ? '#facc15' : '#4ade80')
         const ux = pullX / dist
         const uy = pullY / dist
-        const aimLen = 60 + power * 180
+        const aimLen = (60 + power * 180) * (aimPower === 'turbo' ? 1.25 : 1)
         ctx.save()
         ctx.strokeStyle = col
-        ctx.globalAlpha = isRemote ? 0.55 : 0.9
-        ctx.lineWidth = isRemote ? 4 : 5
+        ctx.globalAlpha = isRemote ? 0.6 : 0.92
+        ctx.lineWidth = pm ? 6 : isRemote ? 4 : 5
         ctx.setLineDash([12, 8])
         ctx.beginPath()
         ctx.moveTo(cap.x, cap.y)
@@ -453,30 +576,43 @@ export function OnlineButtonSoccerMatch({
 
       if (st.dragCapId) {
         const cap = st.caps.find((c) => c.id === st.dragCapId)
-        if (cap) drawAimGuide(cap, cap.x - st.dragCurrX, cap.y - st.dragCurrY, false)
+        if (cap) drawAimGuide(cap, cap.x - st.dragCurrX, cap.y - st.dragCurrY, false, st.selectedPower)
       } else if (m?.phase === 'aiming' && m.activePlayerId !== myIdRef.current && aimEventRef.current) {
         const remote = aimEventRef.current
         if (remote.shooterId === m.activePlayerId) {
           const cap = st.caps.find((c) => c.id === remote.capId)
-          if (cap) drawAimGuide(cap, remote.pullX, remote.pullY, true)
+          if (cap) drawAimGuide(cap, remote.pullX, remote.pullY, true, remote.power)
         }
       }
 
-      // Botões
       const turnCapTeam = m?.turnTeam === 'A' ? 'player' : 'ai'
       const isMyTurn = m?.phase === 'aiming' && m.activePlayerId === myIdRef.current
+      const selMeta = getPowerMeta(st.selectedPower)
       for (const c of st.caps) {
         const isTeamA = c.team === 'player'
+        const capTeamId: TeamId = isTeamA ? 'A' : 'B'
+        const isFrozen = m?.frozenCapId === c.id && m?.frozenForTeam === capTeamId
+        const isActiveShooter = st.activeRuntime?.shooterCapId === c.id && st.activeRuntime?.power !== null
         const primary = isTeamA ? teamACountry.primary : teamBCountry.primary
         const secondary = isTeamA ? teamACountry.secondary : teamBCountry.secondary
         const txtCol = getJerseyTextColor(primary)
 
-        if (m?.phase === 'aiming' && c.team === turnCapTeam) {
+        if (isActiveShooter && st.activeRuntime?.power) {
+          const pm = getPowerMeta(st.activeRuntime.power)
+          ctx.strokeStyle = pm?.color ?? '#fde047'
+          ctx.lineWidth = 6
+          ctx.beginPath()
+          ctx.arc(c.x, c.y, c.radius + 7, 0, Math.PI * 2)
+          ctx.stroke()
+        } else if (m?.phase === 'aiming' && c.team === turnCapTeam && !isFrozen) {
           const p = 0.5 + 0.5 * Math.sin(st.time * 6)
-          ctx.strokeStyle = isMyTurn
-            ? `rgba(253, 224, 71, ${(0.3 + p * 0.45).toFixed(3)})`
-            : `rgba(56, 189, 248, ${(0.18 + p * 0.28).toFixed(3)})`
-          ctx.lineWidth = isMyTurn ? 3.8 : 2.5
+          ctx.strokeStyle =
+            isMyTurn && selMeta
+              ? selMeta.color
+              : isMyTurn
+              ? `rgba(253, 224, 71, ${(0.3 + p * 0.45).toFixed(3)})`
+              : `rgba(56, 189, 248, ${(0.18 + p * 0.28).toFixed(3)})`
+          ctx.lineWidth = isMyTurn ? 4 : 2.5
           ctx.beginPath()
           ctx.arc(c.x, c.y, c.radius + 5 + p * 2.5, 0, Math.PI * 2)
           ctx.stroke()
@@ -487,9 +623,9 @@ export function OnlineButtonSoccerMatch({
         ctx.arc(c.x + 3, c.y + 5, c.radius, 0, Math.PI * 2)
         ctx.fill()
 
-        ctx.fillStyle = '#e2e8f0'
-        ctx.strokeStyle = '#0f172a'
-        ctx.lineWidth = 2.5
+        ctx.fillStyle = isFrozen ? '#bae6fd' : '#e2e8f0'
+        ctx.strokeStyle = isFrozen ? '#38bdf8' : '#0f172a'
+        ctx.lineWidth = isFrozen ? 4 : 2.5
         ctx.beginPath()
         ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2)
         ctx.fill()
@@ -506,18 +642,24 @@ export function OnlineButtonSoccerMatch({
         ctx.arc(c.x, c.y, c.radius - 9, 0, Math.PI * 2)
         ctx.stroke()
 
+        if (isFrozen) {
+          ctx.fillStyle = 'rgba(147, 197, 253, 0.52)'
+          ctx.beginPath()
+          ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2)
+          ctx.fill()
+        }
+
         ctx.save()
         ctx.translate(c.x, c.y)
         if (tf.rotated) ctx.rotate(Math.PI * 0.5)
-        ctx.fillStyle = txtCol
-        ctx.font = '900 18px "Chakra Petch", sans-serif'
+        ctx.fillStyle = isFrozen ? '#0c4a6e' : txtCol
+        ctx.font = `900 ${c.radius > 34 ? 26 : 18}px "Chakra Petch", sans-serif`
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        ctx.fillText(String(c.number), 0, 1)
+        ctx.fillText(isFrozen ? '❄️' : String(c.number), 0, 1)
         ctx.restore()
       }
 
-      // Bola
       ctx.fillStyle = 'rgba(0,0,0,0.4)'
       ctx.beginPath()
       ctx.arc(st.ball.x + 2.5, st.ball.y + 4, st.ball.radius, 0, Math.PI * 2)
@@ -531,7 +673,7 @@ export function OnlineButtonSoccerMatch({
 
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [teamACountry.primary, teamACountry.secondary, teamBCountry.primary, teamBCountry.secondary])
+  }, [showPowerToast, teamACountry.primary, teamACountry.secondary, teamBCountry.primary, teamBCountry.secondary])
 
   if (!match) return null
 
@@ -539,6 +681,7 @@ export function OnlineButtonSoccerMatch({
   const isHost = room.hostId === myId
   const myTeam: TeamId | undefined = room.players.find((p) => p.id === myId)?.team
   const didIWin = match.winnerTeam !== null && match.winnerTeam === myTeam
+  const myPowers = myTeam === 'B' ? match.powersB : match.powersA
 
   return (
     <div className="on-match-root">
@@ -591,11 +734,50 @@ export function OnlineButtonSoccerMatch({
         <div className="on-turn-strip">
           <div className={`on-role-pill oh-glass ${isMyTurn ? 'kicker' : 'spec'}`}>
             {isMyTurn
-              ? '🎯 SUA VEZ! Puxe um botão seu'
+              ? '🎯 SUA VEZ! Escolha um poder ou puxe'
               : `⏳ Vez de ${match.activePlayerName} (Time ${match.turnTeam})`}
           </div>
         </div>
       </div>
+
+      {powerToast && (
+        <div className="bs-power-toast" style={{ borderColor: powerToast.color }}>
+          {powerToast.text}
+        </div>
+      )}
+
+      {match.phase !== 'finished' && (
+        <div className="bs-power-dock">
+          {BUTTON_SOCCER_POWERS.map((pw) => {
+            const count = myPowers?.[pw.id] ?? 0
+            const active = selectedPower === pw.id
+            const disabled = !isMyTurn || count <= 0
+            return (
+              <button
+                key={pw.id}
+                type="button"
+                disabled={disabled}
+                className={`bs-power-btn ${active ? 'active' : ''} ${count <= 0 ? 'empty' : ''}`}
+                style={{ ['--pw-color' as string]: pw.color }}
+                title={pw.desc}
+                onClick={() => handleTogglePower(pw.id)}
+              >
+                <span className="bs-power-icon">{pw.icon}</span>
+                <span>{pw.label}</span>
+                <span
+                  className="bs-power-badge"
+                  style={{
+                    background: count > 0 ? pw.color : '#475569',
+                    color: count > 0 ? '#0f172a' : '#e2e8f0',
+                  }}
+                >
+                  {count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       {goalBanner && match.phase !== 'finished' && (
         <div className="oh-big-flash" style={{ textAlign: 'center', color: goalBanner.color }}>

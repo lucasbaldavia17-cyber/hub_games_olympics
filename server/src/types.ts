@@ -218,6 +218,18 @@ export interface PenaltyMatchState {
 }
 
 // === FUTEBOL DE BOTÃO ONLINE ===
+export type ButtonSoccerPower = 'turbo' | 'giant' | 'magnet' | 'freeze'
+
+export type ButtonSoccerPowerCounts = Record<ButtonSoccerPower, number>
+
+export interface ButtonSoccerOrb {
+  id: string
+  power: ButtonSoccerPower
+  x: number
+  y: number
+  radius: number
+}
+
 export interface OnlineCapPiece {
   id: string
   team: TeamId
@@ -245,6 +257,7 @@ export interface ButtonSoccerAimEvent {
   capId: string
   pullX: number
   pullY: number
+  power?: ButtonSoccerPower | null
 }
 
 export interface ButtonSoccerShotEvent {
@@ -255,6 +268,8 @@ export interface ButtonSoccerShotEvent {
   capId: string
   vx: number
   vy: number
+  power: ButtonSoccerPower | null
+  orb: ButtonSoccerOrb | null
   startCaps: OnlineCapPiece[]
   startBall: OnlineTableBall
 }
@@ -282,6 +297,11 @@ export interface ButtonSoccerMatchState {
   turnStartedAt: number
   caps: OnlineCapPiece[]
   ball: OnlineTableBall
+  powersA: ButtonSoccerPowerCounts
+  powersB: ButtonSoccerPowerCounts
+  frozenCapId: string | null
+  frozenForTeam: TeamId | null
+  orb: ButtonSoccerOrb | null
   lastScoredBy: TeamId | null
   lastShot: ButtonSoccerShotEvent | null
   winnerTeam: TeamId | null

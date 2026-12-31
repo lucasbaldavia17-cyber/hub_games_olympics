@@ -1,30 +1,73 @@
-import type { OnlineCapPiece, OnlineTableBall, TeamId } from '../types.js'
+import type {
+  ButtonSoccerOrb,
+  ButtonSoccerPower,
+  ButtonSoccerPowerCounts,
+  OnlineCapPiece,
+  OnlineTableBall,
+  TeamId,
+} from '../types.js'
 
 export const PITCH_W = 1000
 export const PITCH_H = 620
 export const GOAL_HALF_H = 102
 export const GOAL_DEPTH = 64
 export const CAP_RADIUS = 27
+export const CAP_MASS = 2.8
 export const BALL_RADIUS_2D = 16
 export const POST_RADIUS_2D = 9
 export const MAX_SHOT_SPEED = 1120
+export const GIANT_CAP_RADIUS = 42
+export const GIANT_CAP_MASS = 6.5
+export const TURBO_SPEED_MULT = 1.42
+export const MAGNET_DURATION = 0.75
+export const MAGNET_ACCEL = 420
+export const ORB_RADIUS = 20
+export const MAX_POWER_CHARGES = 2
+
+export const ALL_POWERS: ButtonSoccerPower[] = ['turbo', 'giant', 'magnet', 'freeze']
+
+export function createInitialPowerCounts(): ButtonSoccerPowerCounts {
+  return { turbo: 1, giant: 1, magnet: 1, freeze: 1 }
+}
+
+export function spawnMidfieldOrb(
+  caps: OnlineCapPiece[],
+  ball: OnlineTableBall,
+  seq: number
+): ButtonSoccerOrb {
+  const power = ALL_POWERS[(seq * 3 + Math.floor(Math.random() * 4)) % ALL_POWERS.length]
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const x = PITCH_W * 0.28 + Math.random() * PITCH_W * 0.44
+    const y = 78 + Math.random() * (PITCH_H - 156)
+    if (Math.hypot(x - ball.x, y - ball.y) < ball.radius + ORB_RADIUS + 46) continue
+    const overlaps = caps.some((c) => Math.hypot(x - c.x, y - c.y) < c.radius + ORB_RADIUS + 34)
+    if (!overlaps) {
+      return { id: `orb-${seq}-${attempt}`, power, x, y, radius: ORB_RADIUS }
+    }
+  }
+  return {
+    id: `orb-${seq}-fb`,
+    power,
+    x: PITCH_W * 0.5,
+    y: ball.y > PITCH_H * 0.5 ? PITCH_H * 0.24 : PITCH_H * 0.76,
+    radius: ORB_RADIUS,
+  }
+}
 
 export function createKickoffBoard(): { caps: OnlineCapPiece[]; ball: OnlineTableBall } {
   const cy = PITCH_H * 0.5
   const caps: OnlineCapPiece[] = [
-    // Time A (lado esquerdo, formação olímpica 1-2-2)
-    { id: 'A-1', team: 'A', number: 1, x: 96, y: cy, vx: 0, vy: 0, radius: CAP_RADIUS, mass: 2.8 },
-    { id: 'A-2', team: 'A', number: 4, x: 245, y: cy - 125, vx: 0, vy: 0, radius: CAP_RADIUS, mass: 2.8 },
-    { id: 'A-3', team: 'A', number: 5, x: 245, y: cy + 125, vx: 0, vy: 0, radius: CAP_RADIUS, mass: 2.8 },
-    { id: 'A-4', team: 'A', number: 9, x: 392, y: cy - 72, vx: 0, vy: 0, radius: CAP_RADIUS, mass: 2.8 },
-    { id: 'A-5', team: 'A', number: 10, x: 392, y: cy + 72, vx: 0, vy: 0, radius: CAP_RADIUS, mass: 2.8 },
+    { id: 'A-1', team: 'A', number: 1, x: 96, y: cy, vx: 0, vy: 0, radius: CAP_RADIUS, mass: CAP_MASS },
+    { id: 'A-2', team: 'A', number: 4, x: 245, y: cy - 125, vx: 0, vy: 0, radius: CAP_RADIUS, mass: CAP_MASS },
+    { id: 'A-3', team: 'A', number: 5, x: 245, y: cy + 125, vx: 0, vy: 0, radius: CAP_RADIUS, mass: CAP_MASS },
+    { id: 'A-4', team: 'A', number: 9, x: 392, y: cy - 72, vx: 0, vy: 0, radius: CAP_RADIUS, mass: CAP_MASS },
+    { id: 'A-5', team: 'A', number: 10, x: 392, y: cy + 72, vx: 0, vy: 0, radius: CAP_RADIUS, mass: CAP_MASS },
 
-    // Time B (lado direito, espelhado)
-    { id: 'B-1', team: 'B', number: 1, x: PITCH_W - 96, y: cy, vx: 0, vy: 0, radius: CAP_RADIUS, mass: 2.8 },
-    { id: 'B-2', team: 'B', number: 4, x: PITCH_W - 245, y: cy - 125, vx: 0, vy: 0, radius: CAP_RADIUS, mass: 2.8 },
-    { id: 'B-3', team: 'B', number: 5, x: PITCH_W - 245, y: cy + 125, vx: 0, vy: 0, radius: CAP_RADIUS, mass: 2.8 },
-    { id: 'B-4', team: 'B', number: 9, x: PITCH_W - 392, y: cy - 72, vx: 0, vy: 0, radius: CAP_RADIUS, mass: 2.8 },
-    { id: 'B-5', team: 'B', number: 10, x: PITCH_W - 392, y: cy + 72, vx: 0, vy: 0, radius: CAP_RADIUS, mass: 2.8 },
+    { id: 'B-1', team: 'B', number: 1, x: PITCH_W - 96, y: cy, vx: 0, vy: 0, radius: CAP_RADIUS, mass: CAP_MASS },
+    { id: 'B-2', team: 'B', number: 4, x: PITCH_W - 245, y: cy - 125, vx: 0, vy: 0, radius: CAP_RADIUS, mass: CAP_MASS },
+    { id: 'B-3', team: 'B', number: 5, x: PITCH_W - 245, y: cy + 125, vx: 0, vy: 0, radius: CAP_RADIUS, mass: CAP_MASS },
+    { id: 'B-4', team: 'B', number: 9, x: PITCH_W - 392, y: cy - 72, vx: 0, vy: 0, radius: CAP_RADIUS, mass: CAP_MASS },
+    { id: 'B-5', team: 'B', number: 10, x: PITCH_W - 392, y: cy + 72, vx: 0, vy: 0, radius: CAP_RADIUS, mass: CAP_MASS },
   ]
 
   const ball: OnlineTableBall = {
@@ -51,14 +94,14 @@ function resolveCircleCollision(
   a: { x: number; y: number; vx: number; vy: number; radius: number; mass: number },
   b: { x: number; y: number; vx: number; vy: number; radius: number; mass: number },
   restitution: number
-): void {
+): boolean {
   const dx = b.x - a.x
   const dy = b.y - a.y
   const dist = Math.hypot(dx, dy)
   const minDist = a.radius + b.radius
   if (dist >= minDist || dist === 0) {
     if (dist === 0) b.x += 0.5
-    return
+    return false
   }
 
   const nx = dx / dist
@@ -76,7 +119,7 @@ function resolveCircleCollision(
   const rvx = b.vx - a.vx
   const rvy = b.vy - a.vy
   const velAlongNormal = rvx * nx + rvy * ny
-  if (velAlongNormal > 0) return
+  if (velAlongNormal > 0) return false
 
   const j = (-(1 + restitution) * velAlongNormal) / invSum
   const ix = j * nx
@@ -86,6 +129,7 @@ function resolveCircleCollision(
   a.vy -= iy * invA
   b.vx += ix * invB
   b.vy += iy * invB
+  return true
 }
 
 function resolveStaticPost(
@@ -111,11 +155,23 @@ function resolveStaticPost(
   body.vy -= (1 + restitution) * vn * ny
 }
 
+interface SimPowerRuntime {
+  power: ButtonSoccerPower | null
+  shooterTeam: TeamId
+  shooterCapId: string
+  magnetTimeLeft: number
+  turboBoosted: boolean
+  frozenTargetCapId: string | null
+  orb: ButtonSoccerOrb | null
+  collectedOrb: ButtonSoccerOrb | null
+}
+
 export function stepButtonSoccerSim(
   dt: number,
   caps: OnlineCapPiece[],
   ball: OnlineTableBall,
-  goalAlreadyScored = false
+  goalAlreadyScored = false,
+  powerRuntime?: SimPowerRuntime
 ): { isSettled: boolean; scoredBy: TeamId | null } {
   const substeps = 8
   const h = dt / substeps
@@ -127,6 +183,17 @@ export function stepButtonSoccerSim(
   let scoredBy: TeamId | null = null
 
   for (let s = 0; s < substeps; s++) {
+    if (powerRuntime && powerRuntime.power === 'magnet' && powerRuntime.magnetTimeLeft > 0) {
+      powerRuntime.magnetTimeLeft = Math.max(0, powerRuntime.magnetTimeLeft - h)
+      const targetX = powerRuntime.shooterTeam === 'A' ? PITCH_W + 18 : -18
+      const targetY = PITCH_H * 0.5
+      const dx = targetX - ball.x
+      const dy = targetY - ball.y
+      const dist = Math.hypot(dx, dy) || 1
+      ball.vx += (dx / dist) * MAGNET_ACCEL * h
+      ball.vy += (dy / dist) * MAGNET_ACCEL * h
+    }
+
     for (const c of caps) {
       c.x += c.vx * h
       c.y += c.vy * h
@@ -141,12 +208,53 @@ export function stepButtonSoccerSim(
 
     for (let i = 0; i < caps.length; i++) {
       for (let j = i + 1; j < caps.length; j++) {
-        resolveCircleCollision(caps[i], caps[j], 0.86)
+        const hit = resolveCircleCollision(caps[i], caps[j], 0.86)
+        if (hit && powerRuntime && powerRuntime.power === 'freeze' && !powerRuntime.frozenTargetCapId) {
+          const a = caps[i]
+          const b = caps[j]
+          if (a.id === powerRuntime.shooterCapId && b.team !== powerRuntime.shooterTeam) {
+            powerRuntime.frozenTargetCapId = b.id
+          } else if (b.id === powerRuntime.shooterCapId && a.team !== powerRuntime.shooterTeam) {
+            powerRuntime.frozenTargetCapId = a.id
+          }
+        }
       }
     }
 
     for (const c of caps) {
-      resolveCircleCollision(c, ball, 0.92)
+      const isTurboShooter =
+        powerRuntime?.power === 'turbo' &&
+        !powerRuntime.turboBoosted &&
+        c.id === powerRuntime.shooterCapId
+      const rest = isTurboShooter ? 1.15 : 0.92
+      const hit = resolveCircleCollision(c, ball, rest)
+      if (hit) {
+        if (isTurboShooter && powerRuntime) powerRuntime.turboBoosted = true
+        if (
+          powerRuntime &&
+          powerRuntime.power === 'magnet' &&
+          powerRuntime.magnetTimeLeft === 0 &&
+          c.id === powerRuntime.shooterCapId
+        ) {
+          powerRuntime.magnetTimeLeft = MAGNET_DURATION
+        }
+      }
+    }
+
+    if (powerRuntime?.orb && !powerRuntime.collectedOrb) {
+      const orb = powerRuntime.orb
+      let picked = Math.hypot(ball.x - orb.x, ball.y - orb.y) <= ball.radius + orb.radius
+      if (!picked) {
+        picked = caps.some(
+          (c) =>
+            c.team === powerRuntime.shooterTeam &&
+            Math.hypot(c.x - orb.x, c.y - orb.y) <= c.radius + orb.radius
+        )
+      }
+      if (picked) {
+        powerRuntime.collectedOrb = { ...orb }
+        powerRuntime.orb = null
+      }
     }
 
     for (const c of caps) {
@@ -241,19 +349,40 @@ export function simulateShotToCompletion(
   ball: OnlineTableBall,
   capId: string,
   vx: number,
-  vy: number
+  vy: number,
+  shooterTeam: TeamId = 'A',
+  power: ButtonSoccerPower | null = null,
+  orb: ButtonSoccerOrb | null = null
 ): {
   finalCaps: OnlineCapPiece[]
   finalBall: OnlineTableBall
   scoredBy: TeamId | null
   durationMs: number
+  frozenCapId: string | null
+  collectedOrb: ButtonSoccerOrb | null
 } {
-  const simCaps = caps.map((c) => ({ ...c, vx: 0, vy: 0 }))
+  const simCaps = caps.map((c) => ({ ...c, vx: 0, vy: 0, radius: CAP_RADIUS, mass: CAP_MASS }))
   const simBall: OnlineTableBall = { ...ball, vx: 0, vy: 0 }
   const target = simCaps.find((c) => c.id === capId)
   if (target) {
-    target.vx = vx
-    target.vy = vy
+    if (power === 'giant') {
+      target.radius = GIANT_CAP_RADIUS
+      target.mass = GIANT_CAP_MASS
+    }
+    const mult = power === 'turbo' ? TURBO_SPEED_MULT : 1
+    target.vx = vx * mult
+    target.vy = vy * mult
+  }
+
+  const runtime: SimPowerRuntime = {
+    power,
+    shooterTeam,
+    shooterCapId: capId,
+    magnetTimeLeft: 0,
+    turboBoosted: false,
+    frozenTargetCapId: null,
+    orb: orb ? { ...orb } : null,
+    collectedOrb: null,
   }
 
   const dt = 1 / 60
@@ -263,19 +392,38 @@ export function simulateShotToCompletion(
 
   for (let i = 0; i < maxSteps; i++) {
     steps = i + 1
-    const res = stepButtonSoccerSim(dt, simCaps, simBall, scoredBy !== null)
+    const res = stepButtonSoccerSim(dt, simCaps, simBall, scoredBy !== null, runtime)
     if (res.scoredBy && scoredBy === null) {
       scoredBy = res.scoredBy
-      // Dá mais ~250ms de desaceleração visual na rede
       break
     }
     if (res.isSettled) break
   }
 
-  // Zera velocidades residuais ao estabilizar
+  // Determina botão congelado se usou gelo
+  let frozenCapId: string | null = null
+  if (power === 'freeze') {
+    if (runtime.frozenTargetCapId) {
+      frozenCapId = runtime.frozenTargetCapId
+    } else {
+      let bestDist = Infinity
+      for (const c of simCaps) {
+        if (c.team === shooterTeam) continue
+        const d = Math.hypot(c.x - simBall.x, c.y - simBall.y)
+        if (d < bestDist) {
+          bestDist = d
+          frozenCapId = c.id
+        }
+      }
+    }
+  }
+
+  // Restaura tamanho normal e zera velocidades
   for (const c of simCaps) {
     c.vx = 0
     c.vy = 0
+    c.radius = CAP_RADIUS
+    c.mass = CAP_MASS
   }
   simBall.vx = 0
   simBall.vy = 0
@@ -285,5 +433,7 @@ export function simulateShotToCompletion(
     finalBall: simBall,
     scoredBy,
     durationMs: Math.round(steps * dt * 1000),
+    frozenCapId,
+    collectedOrb: runtime.collectedOrb,
   }
 }

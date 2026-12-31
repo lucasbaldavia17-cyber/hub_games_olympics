@@ -1035,3 +1035,116 @@ body,
 @media (max-width: 420px) {
   .oh-brand-title { display: none; }
 }
+
+/* === PODERZINHOS DO FUTEBOL DE BOTÃO (OFFLINE & ONLINE) === */
+.bs-power-dock {
+  position: fixed;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  max-width: min(96vw, 440px);
+}
+
+.bs-power-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 68px;
+  padding: 7px 10px 6px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(30, 41, 59, 0.72);
+  color: #f8fafc;
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.bs-power-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.bs-power-btn.active {
+  border-color: var(--pw-color, #fde047);
+  background: rgba(15, 23, 42, 0.96);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--pw-color, #fde047) 55%, transparent);
+  transform: translateY(-2px) scale(1.04);
+}
+
+.bs-power-btn.empty,
+.bs-power-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.bs-power-icon {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.bs-power-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 900;
+  background: #fde047;
+  color: #0f172a;
+  border: 1.5px solid #0f172a;
+}
+
+.bs-power-toast {
+  position: fixed;
+  top: max(106px, calc(env(safe-area-inset-top, 0px) + 92px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid #fde047;
+  color: #f8fafc;
+  font-family: var(--font-display, system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.42);
+}
+
+@media (max-width: 480px) {
+  .bs-power-dock {
+    gap: 5px;
+    padding: 5px 6px;
+  }
+  .bs-power-btn {
+    min-width: 58px;
+    padding: 6px 6px 5px;
+    font-size: 10px;
+  }
+  .bs-power-icon {
+    font-size: 15px;
+  }
+}

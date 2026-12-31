@@ -105,6 +105,55 @@ async function run() {
     console.log(`✓ [UNIT] Simulação servidor Futebol de Botão detectou GOL do Time A em ${sim.durationMs}ms`)
   }
 
+  // 0.05 Testes unitários dos 4 poderzinhos do Futebol de Botão
+  {
+    // Turbo: deve ser mais rápido / marcar mais cedo
+    const b1 = createKickoffBoard()
+    b1.caps.find((c) => c.id === 'A-5')!.x = 450
+    b1.caps.find((c) => c.id === 'A-5')!.y = 310
+    b1.caps.find((c) => c.id === 'B-1')!.y = 120
+    const b2 = createKickoffBoard()
+    b2.caps.find((c) => c.id === 'A-5')!.x = 450
+    b2.caps.find((c) => c.id === 'A-5')!.y = 310
+    b2.caps.find((c) => c.id === 'B-1')!.y = 120
+    const normalSim = simulateShotToCompletion(b1.caps, b1.ball, 'A-5', 700, 0, 'A', null)
+    const turboSim = simulateShotToCompletion(b2.caps, b2.ball, 'A-5', 700, 0, 'A', 'turbo')
+    assert.ok(turboSim.durationMs < normalSim.durationMs, 'Turbo deveria chegar ao gol mais rápido!')
+
+    // Gigante: restaura raio normal após a simulação e empurra rival mais longe
+    const g1 = createKickoffBoard()
+    g1.caps.find((c) => c.id === 'A-5')!.x = 480
+    g1.caps.find((c) => c.id === 'A-5')!.y = 310
+    g1.caps.find((c) => c.id === 'B-5')!.x = 560
+    g1.caps.find((c) => c.id === 'B-5')!.y = 310
+    const giantRes = simulateShotToCompletion(g1.caps, g1.ball, 'A-5', 600, 0, 'A', 'giant')
+    assert.equal(giantRes.finalCaps.find((c) => c.id === 'A-5')!.radius, 27, 'Raio deveria restaurar para 27')
+
+    // Imã: curva a bola para o centro do gol adversário (campo livre para medir curva pura)
+    const m1 = createKickoffBoard()
+    const mA5 = m1.caps.find((c) => c.id === 'A-5')!
+    m1.caps = [{ ...mA5, x: 450, y: 310 }]
+    m1.ball.x = 500
+    m1.ball.y = 310
+    const m2 = createKickoffBoard()
+    const m2A5 = m2.caps.find((c) => c.id === 'A-5')!
+    m2.caps = [{ ...m2A5, x: 450, y: 310 }]
+    m2.ball.x = 500
+    m2.ball.y = 310
+    const noMag = simulateShotToCompletion(m1.caps, m1.ball, 'A-5', 850, -140, 'A', null)
+    const mag = simulateShotToCompletion(m2.caps, m2.ball, 'A-5', 850, -140, 'A', 'magnet')
+    assert.ok(
+      Math.abs(mag.finalBall.y - 310) < Math.abs(noMag.finalBall.y - 310),
+      `Imã deveria puxar a bola para o centro do gol (magY=${mag.finalBall.y.toFixed(1)} vs noMagY=${noMag.finalBall.y.toFixed(1)})`
+    )
+
+    // Gelo: sempre escolhe um botão rival
+    const f1 = createKickoffBoard()
+    const freezeRes = simulateShotToCompletion(f1.caps, f1.ball, 'A-5', 500, 0, 'A', 'freeze')
+    assert.ok(freezeRes.frozenCapId?.startsWith('B-'), 'Gelo deveria congelar um botão do Time B')
+    console.log(`✓ [UNIT] Poderzinhos Futebol de Botão OK: Turbo(${turboSim.durationMs}ms<${normalSim.durationMs}ms), Gigante, Imã, Gelo(${freezeRes.frozenCapId})!`)
+  }
+
   // 0.1 Teste unitário de beleza do gol (Jogada de Mestre)
   {
     const straightGoal = evaluateGoalBeauty(
@@ -198,20 +247,34 @@ async function run() {
       assert.equal(turn1.activePlayerId, idA)
 
       const aimP = waitForEvent(b, 'bs:aim')
-      a.emit('bs:aim', { capId: 'A-5', pullX: 90, pullY: -10 })
+      a.emit('bs:aim', { capId: 'A-5', pullX: 90, pullY: -10, power: 'freeze' })
       const aim = await aimP
       assert.equal(aim.capId, 'A-5')
+      assert.equal(aim.power, 'freeze')
 
       const shotP = waitForEvent(b, 'bs:shot_fired')
-      a.emit('bs:shoot', { seq: turn1.seq, capId: 'A-5', vx: 650, vy: 0 })
+      a.emit('bs:shoot', { seq: turn1.seq, capId: 'A-5', vx: 650, vy: 0, power: 'freeze' })
       const shot = await shotP
       assert.equal(shot.shooterId, idA)
+      assert.equal(shot.power, 'freeze')
 
-      // Espera o servidor finalizar a simulação autoritativa e passar a vez para B
+      // Espera o servidor finalizar a simulação autoritativa e passar a vez para B com botão congelado!
       const turn2 = await waitForEvent(a, 'bs:turn_start', 6000)
       assert.equal(turn2.activePlayerId, idB)
       assert.equal(turn2.turnTeam, 'B')
-      console.log('✓ [E2E] Futebol de Botão Online: troca no lobby -> aim ao vivo -> shoot -> simulação -> turno B!')
+      assert.equal(turn2.powersA.freeze, 0, 'Carga de gelo do Time A deveria ter sido consumida')
+      assert.ok(turn2.frozenCapId?.startsWith('B-'), 'Servidor deveria ter congelado um botão do Time B')
+      assert.equal(turn2.frozenForTeam, 'B')
+
+      // Tenta burlar o gelo enviando chute com o botão congelado -> servidor deve ignorar!
+      let illegalFired = false
+      const onIllegal = () => { illegalFired = true }
+      a.once('bs:shot_fired', onIllegal)
+      b.emit('bs:shoot', { seq: turn2.seq, capId: turn2.frozenCapId, vx: -600, vy: 0 })
+      await new Promise((r) => setTimeout(r, 300))
+      a.off('bs:shot_fired', onIllegal)
+      assert.equal(illegalFired, false, 'Servidor não pode permitir chute com botão congelado!')
+      console.log(`✓ [E2E] Futebol de Botão Online + Poderes: Gelo consumido, ${turn2.frozenCapId} congelado e chute bloqueado!`)
     }
 
     // 3. Teste E2E: Jogada de Mestre Online (fases simultâneas + bônus 1º a marcar!)

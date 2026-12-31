@@ -2,18 +2,31 @@ import type { Server, Socket } from 'socket.io'
 import type {
   ButtonSoccerGoalEvent,
   ButtonSoccerMatchState,
+  ButtonSoccerPower,
   ButtonSoccerShotEvent,
   InternalRoom,
   RoomSnapshot,
   TeamId,
 } from '../types.js'
-import { createKickoffBoard, MAX_SHOT_SPEED, simulateShotToCompletion } from './buttonSoccerSim.js'
+import {
+  ALL_POWERS,
+  createInitialPowerCounts,
+  createKickoffBoard,
+  MAX_POWER_CHARGES,
+  MAX_SHOT_SPEED,
+  simulateShotToCompletion,
+  spawnMidfieldOrb,
+} from './buttonSoccerSim.js'
 
 const TURN_CLOCK_MS = 20_000
 const GOAL_PAUSE_MS = 2_100
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v))
+}
+
+function sanitizePower(raw: unknown): ButtonSoccerPower | null {
+  return ALL_POWERS.includes(raw as ButtonSoccerPower) ? (raw as ButtonSoccerPower) : null
 }
 
 export class ButtonSoccerMatchController {
@@ -63,6 +76,11 @@ export class ButtonSoccerMatchController {
       turnStartedAt: Date.now(),
       caps: board.caps,
       ball: board.ball,
+      powersA: createInitialPowerCounts(),
+      powersB: createInitialPowerCounts(),
+      frozenCapId: null,
+      frozenForTeam: null,
+      orb: null,
       lastScoredBy: null,
       lastShot: null,
       winnerTeam: null,
@@ -108,7 +126,7 @@ export class ButtonSoccerMatchController {
     }, TURN_CLOCK_MS + 400)
   }
 
-  private passTurn(room: InternalRoom, forcedTeam?: TeamId): void {
+  private passTurn(room: InternalRoom, forcedTeam?: TeamId, nextFreezeCapId?: string | null): void {
     const match = room.buttonSoccerMatch
     if (!match) return
     const nextTeam: TeamId = forcedTeam ?? (match.turnTeam === 'A' ? 'B' : 'A')
@@ -120,14 +138,36 @@ export class ButtonSoccerMatchController {
     match.activePlayerCountry = active.countryCode
     match.lastScoredBy = null
     match.seq += 1
+
+    if (nextFreezeCapId) {
+      match.frozenCapId = nextFreezeCapId
+      match.frozenForTeam = nextTeam
+    } else {
+      match.frozenCapId = null
+      match.frozenForTeam = null
+    }
+
+    // Spawna orbe coletável de poder no meio-campo a cada 2 turnos se não houver nenhum ativo
+    if (!match.orb && match.turnNumber >= 2 && match.turnNumber % 2 === 0) {
+      match.orb = spawnMidfieldOrb(match.caps, match.ball, match.seq)
+    }
+
     this.emitTurnStart(room)
+  }
+
+  private grantComebackCharge(match: ButtonSoccerMatchState, team: TeamId): void {
+    const bag = team === 'A' ? match.powersA : match.powersB
+    const candidates = ALL_POWERS.filter((p) => bag[p] < MAX_POWER_CHARGES)
+    if (candidates.length === 0) return
+    const pick = candidates[Math.floor(Math.random() * candidates.length)]
+    bag[pick] = Math.min(MAX_POWER_CHARGES, bag[pick] + 1)
   }
 
   public handleAim(
     room: InternalRoom,
     socket: Socket,
     playerId: string,
-    payload: { capId?: string; pullX?: number; pullY?: number }
+    payload: { capId?: string; pullX?: number; pullY?: number; power?: ButtonSoccerPower | null }
   ): void {
     const match = room.buttonSoccerMatch
     if (!match || match.phase !== 'aiming') return
@@ -136,11 +176,13 @@ export class ButtonSoccerMatchController {
     const capId = String(payload?.capId ?? '')
     const pullX = clamp(Number(payload?.pullX) || 0, -220, 220)
     const pullY = clamp(Number(payload?.pullY) || 0, -220, 220)
+    const power = sanitizePower(payload?.power)
     socket.to(room.code).volatile.emit('bs:aim', {
       shooterId: playerId,
       capId,
       pullX,
       pullY,
+      power,
     })
   }
 
@@ -148,7 +190,13 @@ export class ButtonSoccerMatchController {
     room: InternalRoom,
     _socket: Socket,
     playerId: string,
-    payload: { seq?: number; capId?: string; vx?: number; vy?: number }
+    payload: {
+      seq?: number
+      capId?: string
+      vx?: number
+      vy?: number
+      power?: ButtonSoccerPower | null
+    }
   ): void {
     const match = room.buttonSoccerMatch
     if (!match || match.phase !== 'aiming') return
@@ -156,6 +204,9 @@ export class ButtonSoccerMatchController {
     if (typeof payload?.seq === 'number' && payload.seq !== match.seq) return
 
     const capId = String(payload?.capId ?? '')
+    // Impede uso de botão congelado neste turno!
+    if (match.frozenForTeam === match.turnTeam && match.frozenCapId === capId) return
+
     const cap = match.caps.find((c) => c.id === capId && c.team === match.turnTeam)
     if (!cap) return
 
@@ -169,6 +220,17 @@ export class ButtonSoccerMatchController {
       vy *= k
     }
 
+    // Valida e consome carga de poder caso solicitado
+    let power = sanitizePower(payload?.power)
+    const teamBag = match.turnTeam === 'A' ? match.powersA : match.powersB
+    if (power) {
+      if ((teamBag[power] ?? 0) <= 0) {
+        power = null
+      } else {
+        teamBag[power] -= 1
+      }
+    }
+
     if (room.shotClockTimer) {
       clearTimeout(room.shotClockTimer)
       room.shotClockTimer = null
@@ -176,6 +238,7 @@ export class ButtonSoccerMatchController {
 
     const startCaps = match.caps.map((c) => ({ ...c, vx: 0, vy: 0 }))
     const startBall = { ...match.ball, vx: 0, vy: 0 }
+    const shotOrb = match.orb ? { ...match.orb } : null
 
     const shot: ButtonSoccerShotEvent = {
       seq: match.seq,
@@ -185,11 +248,30 @@ export class ButtonSoccerMatchController {
       capId,
       vx,
       vy,
+      power,
+      orb: shotOrb,
       startCaps,
       startBall,
     }
 
-    const sim = simulateShotToCompletion(startCaps, startBall, capId, vx, vy)
+    const sim = simulateShotToCompletion(
+      startCaps,
+      startBall,
+      capId,
+      vx,
+      vy,
+      match.turnTeam,
+      power,
+      shotOrb
+    )
+
+    if (sim.collectedOrb) {
+      teamBag[sim.collectedOrb.power] = Math.min(
+        MAX_POWER_CHARGES,
+        (teamBag[sim.collectedOrb.power] ?? 0) + 1
+      )
+      match.orb = null
+    }
 
     match.phase = 'simulating'
     match.lastShot = shot
@@ -226,6 +308,8 @@ export class ButtonSoccerMatchController {
           match.winnerTeam = winnerTeam
           match.caps = sim.finalCaps
           match.ball = sim.finalBall
+          match.frozenCapId = null
+          match.frozenForTeam = null
           room.status = 'finished'
           this.io.to(room.code).emit('bs:goal', goalEvent)
           this.io.to(room.code).emit('room:state', this.toSnapshot(room))
@@ -235,6 +319,8 @@ export class ButtonSoccerMatchController {
         match.phase = 'goal_pause'
         match.caps = sim.finalCaps
         match.ball = sim.finalBall
+        match.frozenCapId = null
+        match.frozenForTeam = null
         this.io.to(room.code).emit('bs:goal', goalEvent)
         this.io.to(room.code).emit('room:state', this.toSnapshot(room))
 
@@ -243,16 +329,17 @@ export class ButtonSoccerMatchController {
           const fresh = createKickoffBoard()
           match.caps = fresh.caps
           match.ball = fresh.ball
-          // Quem sofreu o gol sai jogando!
+          // Quem sofreu o gol sai jogando e ganha +1 recarga de poder de virada!
           const kickoffTeam: TeamId = sim.scoredBy === 'A' ? 'B' : 'A'
-          this.passTurn(room, kickoffTeam)
+          this.grantComebackCharge(match, kickoffTeam)
+          this.passTurn(room, kickoffTeam, null)
         }, GOAL_PAUSE_MS)
         return
       }
 
       match.caps = sim.finalCaps
       match.ball = sim.finalBall
-      this.passTurn(room)
+      this.passTurn(room, undefined, sim.frozenCapId)
     }, waitMs)
   }
 }

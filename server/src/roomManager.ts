@@ -6,6 +6,7 @@ import { ScoreHeroMatchController } from './sports/scoreHeroHandler.js'
 import { FencingMatchController } from './sports/fencingHandler.js'
 import { ONLINE_SPORTS } from './sports/registry.js'
 import type {
+  ButtonSoccerPower,
   FencingOnlineAction,
   FootballResolvePayload,
   FootballShotPayload,
@@ -180,6 +181,9 @@ export class RoomManager {
             ...room.buttonSoccerMatch,
             caps: room.buttonSoccerMatch.caps.map((c) => ({ ...c })),
             ball: { ...room.buttonSoccerMatch.ball },
+            powersA: { ...room.buttonSoccerMatch.powersA },
+            powersB: { ...room.buttonSoccerMatch.powersB },
+            orb: room.buttonSoccerMatch.orb ? { ...room.buttonSoccerMatch.orb } : null,
             lastShot: room.buttonSoccerMatch.lastShot ? { ...room.buttonSoccerMatch.lastShot } : null,
           }
         : null,
@@ -606,17 +610,29 @@ export class RoomManager {
     })
 
     // Eventos específicos de Futebol de Botão Online
-    socket.on('bs:aim', (payload: { capId?: string; pullX?: number; pullY?: number }) => {
-      const ctx = this.getSession(socket)
-      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'button_soccer') return
-      this.buttonSoccer.handleAim(ctx.room, socket, ctx.playerId, payload)
-    })
+    socket.on(
+      'bs:aim',
+      (payload: { capId?: string; pullX?: number; pullY?: number; power?: ButtonSoccerPower | null }) => {
+        const ctx = this.getSession(socket)
+        if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'button_soccer') return
+        this.buttonSoccer.handleAim(ctx.room, socket, ctx.playerId, payload)
+      }
+    )
 
-    socket.on('bs:shoot', (payload: { seq?: number; capId?: string; vx?: number; vy?: number }) => {
-      const ctx = this.getSession(socket)
-      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'button_soccer') return
-      this.buttonSoccer.handleShoot(ctx.room, socket, ctx.playerId, payload)
-    })
+    socket.on(
+      'bs:shoot',
+      (payload: {
+        seq?: number
+        capId?: string
+        vx?: number
+        vy?: number
+        power?: ButtonSoccerPower | null
+      }) => {
+        const ctx = this.getSession(socket)
+        if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'button_soccer') return
+        this.buttonSoccer.handleShoot(ctx.room, socket, ctx.playerId, payload)
+      }
+    )
 
     // Eventos específicos de Jogada de Mestre Online
     socket.on('sh:progress', (payload: { stageIndex?: number; attempts?: number; touches?: number }) => {
