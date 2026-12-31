@@ -94,6 +94,8 @@ export function stepHeadBallServer(
       }
     }
 
+    const prevX = ball.x
+    const prevY = ball.y
     ball.vy += HB_BALL_GRAVITY * h
     ball.x += ball.vx * h
     ball.y += ball.vy * h
@@ -162,18 +164,54 @@ export function stepHeadBallServer(
     hitPost(HB_GOAL_W, crossbarAY)
     hitPost(HB_W - HB_GOAL_W, crossbarBY)
 
-    if (ball.x - HB_BALL_R < HB_GOAL_W && ball.y < crossbarAY && ball.x - HB_BALL_R < 0) {
+    // Teto sólido dos gols (impede bola de entrar por cima!)
+    if (ball.x < HB_GOAL_W) {
+      if (prevY <= crossbarAY && ball.y + HB_BALL_R > crossbarAY) {
+        ball.y = crossbarAY - HB_BALL_R
+        ball.vy = -Math.max(160, Math.abs(ball.vy) * 0.78)
+        ball.vx = Math.max(ball.vx, 145)
+      } else if (prevY > crossbarAY && ball.y - HB_BALL_R < crossbarAY) {
+        ball.y = crossbarAY + HB_BALL_R
+        ball.vy = Math.abs(ball.vy) * 0.75
+      }
+    }
+    if (ball.x > HB_W - HB_GOAL_W) {
+      if (prevY <= crossbarBY && ball.y + HB_BALL_R > crossbarBY) {
+        ball.y = crossbarBY - HB_BALL_R
+        ball.vy = -Math.max(160, Math.abs(ball.vy) * 0.78)
+        ball.vx = Math.min(ball.vx, -145)
+      } else if (prevY > crossbarBY && ball.y - HB_BALL_R < crossbarBY) {
+        ball.y = crossbarBY + HB_BALL_R
+        ball.vy = Math.abs(ball.vy) * 0.75
+      }
+    }
+
+    if (ball.x - HB_BALL_R < 0 && ball.y <= crossbarAY) {
       ball.x = HB_BALL_R
       ball.vx = Math.abs(ball.vx) * 0.82
     }
-    if (ball.x + HB_BALL_R > HB_W - HB_GOAL_W && ball.y < crossbarBY && ball.x + HB_BALL_R > HB_W) {
+    if (ball.x + HB_BALL_R > HB_W && ball.y <= crossbarBY) {
       ball.x = HB_W - HB_BALL_R
       ball.vx = -Math.abs(ball.vx) * 0.82
     }
 
+    // Detecção de gol somente pela boca frontal abaixo do travessão
     if (!scoredBy) {
-      if (ball.x < HB_GOAL_W - HB_BALL_R * 0.35 && ball.y > crossbarAY + 4) scoredBy = 'B'
-      else if (ball.x > HB_W - HB_GOAL_W + HB_BALL_R * 0.35 && ball.y > crossbarBY + 4) scoredBy = 'A'
+      if (
+        ball.x < HB_GOAL_W - HB_BALL_R * 0.35 &&
+        prevX >= HB_GOAL_W - HB_BALL_R * 0.85 &&
+        prevY > crossbarAY &&
+        ball.y > crossbarAY + HB_BALL_R * 0.45
+      ) {
+        scoredBy = 'B'
+      } else if (
+        ball.x > HB_W - HB_GOAL_W + HB_BALL_R * 0.35 &&
+        prevX <= HB_W - HB_GOAL_W + HB_BALL_R * 0.85 &&
+        prevY > crossbarBY &&
+        ball.y > crossbarBY + HB_BALL_R * 0.45
+      ) {
+        scoredBy = 'A'
+      }
     }
   }
 

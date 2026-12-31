@@ -405,8 +405,18 @@ export function HeadBallMode({
       const sx = st.shake > 0 ? (Math.random() - 0.5) * st.shake * 1.4 : 0
       const sy = st.shake > 0 ? (Math.random() - 0.5) * st.shake * 1.1 : 0
 
-      drawOlympicSky(ctx, w, Math.max(120, oy + HB_GROUND_Y * scale * 0.72), 'night', st.time)
-      drawOlympicStands(ctx, w, Math.max(140, oy + HB_GROUND_Y * scale * 0.85), 'night', st.time, 0.45, ['HEAD BALL', country.code, 'VS', rival.code])
+      // Limpa e repinta 100% da tela para nunca deixar rastro fantasma!
+      ctx.clearRect(0, 0, w, h)
+      ctx.fillStyle = '#07111f'
+      ctx.fillRect(0, 0, w, h)
+
+      const horizonY = Math.max(110, oy + HB_GROUND_Y * scale)
+      drawOlympicSky(ctx, w, horizonY, 'night', st.time)
+      drawOlympicStands(ctx, w, horizonY, 'night', st.time, 0.45, ['HEAD BALL', country.code, 'VS', rival.code])
+
+      // Gramado de ponta a ponta abaixo do horizonte
+      ctx.fillStyle = '#14532d'
+      ctx.fillRect(0, horizonY, w, Math.max(0, h - horizonY))
 
       ctx.save()
       ctx.translate(ox + sx, oy + sy)

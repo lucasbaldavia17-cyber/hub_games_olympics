@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { io, type Socket } from 'socket.io-client'
 import { createKickoffBoard, simulateShotToCompletion } from '../server/src/sports/buttonSoccerSim.ts'
 import { evaluateGoalBeauty } from '../src/games/football/game/scoreHeroLevels.ts'
+import { HB_BALL_R, HB_GOAL_H, HB_GOAL_W, HB_GROUND_Y, HB_W, stepHeadBallPhysics } from '../src/games/football/game/headBallPhysics.ts'
 
 const SERVER_URL = 'http://localhost:3001'
 
@@ -336,8 +337,35 @@ async function run() {
       console.log('✓ [E2E] Faltas & Goleiro (tradicional): smoke test OK!')
     }
 
-    // 5. Teste E2E: Cabeçudinhos 2D Online (tempo real 30Hz + poderes!)
+    // 5. Teste E2E + Unitário: Cabeçudinhos 2D (teto sólido + gol frontal + 30Hz + poderes!)
     {
+      // Unit: bola caindo por cima do teto do gol esquerdo NÃO pode marcar gol
+      const crossbarY = HB_GROUND_Y - HB_GOAL_H
+      const roofBall = { x: 32, y: crossbarY - 40, vx: 0, vy: 320, rot: 0, isFire: false }
+      let roofGoal: 'A' | 'B' | null = null
+      for (let i = 0; i < 16; i++) {
+        const g = stepHeadBallPhysics(1 / 60, [], roofBall, {}, null, 0, i * 16)
+        if (g) {
+          roofGoal = g
+          break
+        }
+      }
+      assert.equal(roofGoal, null, 'Bola caindo por cima do travessão NÃO pode marcar gol!')
+      assert.ok(roofBall.y <= crossbarY - HB_BALL_R + 2, `Bola deveria quicar sobre o teto (y=${roofBall.y.toFixed(1)})`)
+      assert.ok(roofBall.vx > 0, 'Bola deveria sair em direção ao campo ao quicar no teto esquerdo')
+
+      // Unit: chute frontal pela boca do gol direito DEVE marcar gol do Time A
+      const frontBall = { x: HB_W - HB_GOAL_W - 28, y: HB_GROUND_Y - 50, vx: 650, vy: 0, rot: 0, isFire: false }
+      let frontGoal: 'A' | 'B' | null = null
+      for (let i = 0; i < 18; i++) {
+        const g = stepHeadBallPhysics(1 / 60, [], frontBall, {}, null, 0, i * 16)
+        if (g) {
+          frontGoal = g
+          break
+        }
+      }
+      assert.equal(frontGoal, 'A', 'Chute frontal na boca do gol direito deveria marcar gol do Time A!')
+
       await setupTwoPlayerRoom(a, b, idA, idB, 'head_ball', 60)
       const hbStart = await emitAck<{ ok: boolean; room?: any; error?: string }>(a, 'room:start_match')
       assert.equal(hbStart.ok, true, `hb start failed: ${hbStart.error}`)
