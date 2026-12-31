@@ -2,11 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, RotateCcw, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { soundEngine } from '../game/audio'
 import { drawOlympicSoccerBall } from '../game/ballRenderer'
-import { GOAL_HALF_W, GOAL_HEIGHT } from '../game/constants'
-import { drawAthleticGoalkeeper, drawAthleticPlayer } from '../game/playerRenderer'
 import {
-  drawOlympicSky,
-  drawOlympicStands,
+  AIR_DRAG,
+  BALL_RADIUS,
+  GOAL_DEPTH,
+  GOAL_HALF_W,
+  GOAL_HEIGHT,
+  GRAVITY,
+  POST_RADIUS,
+} from '../game/constants'
+import { drawAthleticGoalkeeper, drawAthleticPlayer } from '../game/playerRenderer'
+import { createCamera, projectPoint, unprojectToPlaneZ } from '../game/projection'
+import { drawBallShadow3D, drawFootballStage3D } from '../game/renderer'
+import type { NetRipple, Vec3 } from '../game/types'
+import {
   drawParticles2D,
   spawnBurst,
   spawnConfetti2D,
@@ -27,12 +36,14 @@ type CrossKind = 'VOLEIO' | 'BICICLETA' | 'CABEÇADA' | 'DE PRIMEIRA'
 type VolleyPhase = 'intro' | 'cross' | 'strike' | 'result' | 'finished'
 
 const TOTAL_BALLS = 10
+const STRIKER_POS = { x: 0, z: 10.6 }
+const CAM_ANCHOR = { x: 0, z: 16.6 }
 
-const CROSS_STYLES: Record<CrossKind, { color: string; apex: number; duration: number; callout: string }> = {
-  VOLEIO: { color: '#38bdf8', apex: 92, duration: 1.28, callout: '⚡ VOLEIO NA GAVETA!' },
-  BICICLETA: { color: '#facc15', apex: 165, duration: 1.52, callout: '🔥 BICICLETA ÉPICA!' },
-  CABEÇADA: { color: '#10b981', apex: 145, duration: 1.44, callout: '🎯 CABEÇADA CERTEIRA!' },
-  'DE PRIMEIRA': { color: '#f43f5e', apex: 48, duration: 1.12, callout: '💥 DE PRIMEIRA!' },
+const CROSS_STYLES: Record<CrossKind, { color: string; strikeY: number; peakY: number; duration: number; callout: string }> = {
+  VOLEIO: { color: '#38bdf8', strikeY: 1.25, peakY: 2.8, duration: 1.28, callout: '⚡ VOLEIO NA GAVETA!' },
+  BICICLETA: { color: '#facc15', strikeY: 1.95, peakY: 4.3, duration: 1.54, callout: '🔥 BICICLETA ÉPICA!' },
+  CABEÇADA: { color: '#10b981', strikeY: 2.15, peakY: 3.9, duration: 1.44, callout: '🎯 CABEÇADA CERTEIRA!' },
+  'DE PRIMEIRA': { color: '#f43f5e', strikeY: 0.65, peakY: 1.45, duration: 1.12, callout: '💥 DE PRIMEIRA!' },
 }
 
 export function VolleyChallengeMode({
@@ -70,55 +81,84 @@ export function VolleyChallengeMode({
     crossSide: -1 as -1 | 1,
     crossProgress: 0,
     crossDuration: 1.3,
-    // Strikers & ball
-    strikeProgress: 0,
-    strikeStartX: 0,
-    strikeStartY: 0,
-    strikeTargetX: 0,
-    strikeTargetY: 0,
+    // 3D Ball & Strike
+    ballPos: { x: -9.5, y: 0.4, z: 12.2 } as Vec3,
+    ballVel: { x: 0, y: 0, z: 0 } as Vec3,
+    ballRot: 0,
+    ballTrail: [] as Vec3[],
     strikeQuality: 'good' as 'perfect' | 'good' | 'early' | 'late',
-    strikeWillMiss: false,
+    strikeResolved: false,
+    strikeMarker: null as { x: number; y: number; ttl: number; color: string } | null,
     slowMoTimer: 0,
     strikerAnim: 0,
-    // Keeper
+    // Keeper & Defender
     keeperX: 0,
     keeperDiveDir: 0,
+    keeperDiveTargetX: 0,
     keeperDiveProgress: 0,
-    // Result
-    resultTimer: 0,
+    keeperGloveFlash: 0,
+    markerActive: false,
+    markerJumpY: 0,
+    // VFX
     shake: 0,
+    zoomBoost: 1,
     excitement: 0.3,
+    resultTimer: 0,
+    ripples: [] as NetRipple[],
     particles: [] as StageParticle[],
-    trail: [] as Array<{ x: number; y: number }>,
   })
 
-  const getGoalRect = (w: number, h: number) => {
-    const portrait = w < h
-    const gW = portrait ? Math.min(w * 0.9, 520) : Math.min(w * 0.68, 680)
-    const gH = gW * (GOAL_HEIGHT / (GOAL_HALF_W * 2))
-    const left = (w - gW) * 0.5
-    const top = portrait ? Math.max(122, h * 0.24) : Math.max(92, h * 0.19)
-    return { left, right: left + gW, top, bottom: top + gH, gW, gH }
+  const getCrossBall3D = (p: number, side: -1 | 1, kind: CrossKind): Vec3 => {
+    const style = CROSS_STYLES[kind]
+    const startX = side * 9.8
+    const startZ = 12.2
+    const targetX = 0
+    const targetZ = STRIKER_POS.z - 0.15
+    const endX = -side * 9.2
+    const endZ = 9.0
+
+    if (p <= 0.78) {
+      const u = p / 0.78
+      const x = startX + (targetX - startX) * u
+      const z = startZ + (targetZ - startZ) * u
+      const baseLine = BALL_RADIUS + (style.strikeY - BALL_RADIUS) * u
+      const y = baseLine + Math.sin(u * Math.PI) * (style.peakY - Math.max(BALL_RADIUS, style.strikeY) * 0.5)
+      return { x, y, z }
+    }
+    const u = (p - 0.78) / 0.22
+    return {
+      x: targetX + (endX - targetX) * u,
+      y: Math.max(BALL_RADIUS, style.strikeY - u * 0.9),
+      z: targetZ + (endZ - targetZ) * u,
+    }
   }
 
   const spawnNextCross = useCallback((nextIdx: number) => {
     const st = stRef.current
-    const kinds: CrossKind[] = nextIdx <= 2 ? ['VOLEIO', 'DE PRIMEIRA'] : ['VOLEIO', 'BICICLETA', 'CABEÇADA', 'DE PRIMEIRA']
+    const kinds: CrossKind[] =
+      nextIdx <= 2 ? ['VOLEIO', 'DE PRIMEIRA'] : ['VOLEIO', 'BICICLETA', 'CABEÇADA', 'DE PRIMEIRA']
     const kind = kinds[Math.floor(Math.random() * kinds.length)]
     const side: -1 | 1 = Math.random() < 0.5 ? -1 : 1
-    const speedFactor = 1 + (nextIdx - 1) * 0.025
+    const speedFactor = 1 + (nextIdx - 1) * 0.024
 
     st.ballIndex = nextIdx
     st.crossKind = kind
     st.crossSide = side
     st.crossProgress = 0
     st.crossDuration = CROSS_STYLES[kind].duration / speedFactor
-    st.strikeProgress = 0
+    st.strikeResolved = false
+    st.strikeMarker = null
     st.strikerAnim = 0
     st.keeperDiveDir = 0
+    st.keeperDiveTargetX = 0
     st.keeperDiveProgress = 0
+    st.keeperGloveFlash = 0
+    st.markerActive = nextIdx >= 6
+    st.markerJumpY = 0
     st.slowMoTimer = 0
-    st.trail = []
+    st.zoomBoost = 1
+    st.ballTrail = []
+    st.ballPos = getCrossBall3D(0, side, kind)
     st.phase = 'cross'
 
     setBallIndex(nextIdx)
@@ -133,7 +173,7 @@ export function VolleyChallengeMode({
     setPhase('finished')
     if (st.goals >= 6) {
       soundEngine.playGoalCheer(true)
-      spawnConfetti2D(st.particles, st.w, st.h * 0.25, 50)
+      spawnConfetti2D(st.particles, st.w, st.h * 0.28, 55)
     }
     if (!reportedRef.current) {
       reportedRef.current = true
@@ -151,6 +191,7 @@ export function VolleyChallengeMode({
     st.goals = 0
     st.perfects = 0
     st.bestCombo = 0
+    st.ripples = []
     st.particles = []
     setScore(0)
     setCombo(0)
@@ -158,34 +199,6 @@ export function VolleyChallengeMode({
     setPerfects(0)
     setBestCombo(0)
     spawnNextCross(1)
-  }
-
-  const getCrossBallPos = (w: number, h: number, p: number, side: -1 | 1, kind: CrossKind) => {
-    const gr = getGoalRect(w, h)
-    const startX = side < 0 ? Math.max(18, w * 0.04) : Math.min(w - 18, w * 0.96)
-    const startY = gr.bottom + (h - gr.bottom) * 0.34
-    const targetX = w * 0.5
-    const targetY =
-      kind === 'BICICLETA'
-        ? gr.bottom + (h - gr.bottom) * 0.2
-        : kind === 'CABEÇADA'
-        ? gr.bottom + (h - gr.bottom) * 0.16
-        : kind === 'DE PRIMEIRA'
-        ? gr.bottom + (h - gr.bottom) * 0.42
-        : gr.bottom + (h - gr.bottom) * 0.3
-    const endX = side < 0 ? w * 0.92 : w * 0.08
-    const apex = CROSS_STYLES[kind].apex
-
-    if (p <= 0.78) {
-      const u = p / 0.78
-      const x = startX + (targetX - startX) * u
-      const y = startY + (targetY - startY) * u - Math.sin(u * Math.PI) * apex
-      return { x, y, targetX, targetY }
-    }
-    const u = (p - 0.78) / 0.22
-    const x = targetX + (endX - targetX) * u
-    const y = targetY + u * 28
-    return { x, y, targetX, targetY }
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -196,40 +209,64 @@ export function VolleyChallengeMode({
     const rect = e.currentTarget.getBoundingClientRect()
     const px = e.clientX - rect.left
     const py = e.clientY - rect.top
-    const gr = getGoalRect(st.w, st.h)
+    const cam = createCamera(CAM_ANCHOR, st.w, st.h, { zoom: st.zoomBoost })
+    const hit = unprojectToPlaneZ(px, py, 0, cam, st.w, st.h)
 
-    // Distância temporal da janela ideal (p = 0.78)
+    let tx = hit ? hit.x : 0
+    let ty = hit ? hit.y : 1.3
+    tx = Math.max(-GOAL_HALF_W + 0.26, Math.min(GOAL_HALF_W - 0.26, tx))
+    ty = Math.max(0.28, Math.min(GOAL_HEIGHT - 0.22, ty))
+
     const diff = st.crossProgress - 0.78
     const absDiff = Math.abs(diff)
     let quality: 'perfect' | 'good' | 'early' | 'late' = 'good'
-    if (absDiff <= 0.075) quality = 'perfect'
-    else if (absDiff <= 0.165) quality = 'good'
+    if (absDiff <= 0.085) quality = 'perfect'
+    else if (absDiff <= 0.185) quality = 'good'
     else quality = diff < 0 ? 'early' : 'late'
 
-    const ball = getCrossBallPos(st.w, st.h, st.crossProgress, st.crossSide, st.crossKind)
-    st.strikeStartX = ball.x
-    st.strikeStartY = ball.y
-
-    // Alvo normalizado dentro do gol onde o usuário tocou
-    const clampedX = Math.max(gr.left + 14, Math.min(gr.right - 14, px))
-    const clampedY = Math.max(gr.top + 14, Math.min(gr.bottom - 12, py))
-
+    const ballNow = getCrossBall3D(st.crossProgress, st.crossSide, st.crossKind)
+    st.ballPos = { ...ballNow }
     st.strikeQuality = quality
-    st.strikeTargetX = quality === 'early' ? clampedX + (Math.random() - 0.5) * 140 : clampedX
-    st.strikeTargetY = quality === 'late' ? gr.top - 58 : clampedY
-    st.strikeWillMiss = quality === 'early' || quality === 'late'
-    st.strikeProgress = 0
+    st.strikeResolved = false
+    st.strikeMarker = {
+      x: tx,
+      y: ty,
+      ttl: 0.48,
+      color: quality === 'perfect' ? '#fde047' : quality === 'good' ? '#4ade80' : '#f87171',
+    }
+
+    // Imprecisão se bater cedo/tarde
+    if (quality === 'early') {
+      tx += (Math.random() - 0.5) * 4.5
+      ty = Math.max(0.25, ty - 0.5)
+    } else if (quality === 'late') {
+      ty = GOAL_HEIGHT + 1.35 + Math.random() * 0.9
+    }
+
+    const speed = quality === 'perfect' ? 29.5 : quality === 'good' ? 23.0 : 20.5
+    const dist = Math.hypot(tx - ballNow.x, -ballNow.z)
+    const flightT = Math.max(0.32, dist / (speed * 0.95))
+    const dragComp = 1 + Math.min(0.16, AIR_DRAG * speed * flightT * 0.45)
+
+    st.ballVel = {
+      x: ((tx - ballNow.x) / flightT) * dragComp,
+      y: (ty - ballNow.y + 0.5 * GRAVITY * flightT * flightT) / flightT,
+      z: (-ballNow.z / flightT) * dragComp,
+    }
+    st.ballTrail = [{ ...ballNow }]
     st.strikerAnim = 1
-    st.trail = []
 
     if (quality === 'perfect') {
       st.slowMoTimer = 0.28
       soundEngine.playTacticalChime()
     }
-    soundEngine.playKick(st.crossKind === 'BICICLETA' ? 'trivela' : st.crossKind === 'CABEÇADA' ? 'chip' : 'low_driven', quality === 'perfect')
+    soundEngine.playKick(
+      st.crossKind === 'BICICLETA' ? 'trivela' : st.crossKind === 'CABEÇADA' ? 'chip' : 'low_driven',
+      quality === 'perfect'
+    )
 
-    const goalCenter = (gr.left + gr.right) * 0.5
-    st.keeperDiveDir = st.strikeTargetX < goalCenter - 25 ? -1 : st.strikeTargetX > goalCenter + 25 ? 1 : 0
+    st.keeperDiveDir = tx < st.keeperX - 0.45 ? -1 : tx > st.keeperX + 0.45 ? 1 : 0
+    st.keeperDiveTargetX = st.keeperX + st.keeperDiveDir * 2.1
     st.keeperDiveProgress = 0
     st.phase = 'strike'
     setPhase('strike')
@@ -256,7 +293,15 @@ export function VolleyChallengeMode({
       const dt = rawDt * timeScale
       st.time += rawDt
       st.shake = Math.max(0, st.shake - rawDt * 24)
-      st.excitement = Math.max(0.28, st.excitement - rawDt * 0.25)
+      st.keeperGloveFlash = Math.max(0, st.keeperGloveFlash - rawDt * 3.2)
+      st.excitement = Math.max(0.28, st.excitement - rawDt * 0.2)
+      st.ripples = st.ripples
+        .map((r) => ({ ...r, age: r.age + rawDt }))
+        .filter((r) => r.age < 1.35)
+      if (st.strikeMarker) {
+        st.strikeMarker.ttl -= rawDt
+        if (st.strikeMarker.ttl <= 0) st.strikeMarker = null
+      }
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const w = canvas.clientWidth || window.innerWidth
@@ -270,241 +315,416 @@ export function VolleyChallengeMode({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       updateParticles(st.particles, rawDt)
 
-      const gr = getGoalRect(w, h)
-
-      // Movimento lateral suave do goleiro rival
+      // === SIMULAÇÃO ===
       if (st.phase === 'cross') {
-        st.keeperX = Math.sin(st.time * (1.25 + st.ballIndex * 0.08)) * (gr.gW * 0.24)
+        st.keeperX = Math.sin(st.time * (1.2 + st.ballIndex * 0.08)) * 1.95
         st.crossProgress += dt / st.crossDuration
+        st.ballPos = getCrossBall3D(Math.min(1, st.crossProgress), st.crossSide, st.crossKind)
+        st.ballRot += dt * 11
+        if (st.markerActive && st.crossProgress > 0.56) {
+          st.markerJumpY = Math.sin(Math.min(1, (st.crossProgress - 0.56) / 0.34) * Math.PI) * 0.72
+        }
         if (st.crossProgress >= 1) {
           st.combo = 0
           setCombo(0)
-          setBanner({ text: 'PASSOU DIRETO!', sub: 'Toque no gol quando o anel ficar verde/dourado', color: '#f87171' })
+          setBanner({ text: 'PASSOU DIRETO!', sub: 'Toque no gol quando o anel ficar verde ou dourado', color: '#f87171' })
           st.phase = 'result'
-          st.resultTimer = 1.1
+          st.resultTimer = 1.15
           setPhase('result')
         }
-      } else if (st.phase === 'strike') {
-        const flySpeed = st.strikeQuality === 'perfect' ? 3.2 : st.strikeQuality === 'good' ? 2.5 : 2.1
-        st.strikeProgress = Math.min(1, st.strikeProgress + dt * flySpeed)
-        st.keeperDiveProgress = Math.min(1, st.keeperDiveProgress + dt * 2.5)
-        const bx = st.strikeStartX + (st.strikeTargetX - st.strikeStartX) * st.strikeProgress
-        const by = st.strikeStartY + (st.strikeTargetY - st.strikeStartY) * st.strikeProgress - Math.sin(st.strikeProgress * Math.PI) * 26
-        st.trail.push({ x: bx, y: by })
-        if (st.trail.length > 16) st.trail.shift()
+      } else if (st.phase === 'strike' || st.phase === 'result') {
+        st.strikerAnim = Math.max(0, st.strikerAnim - dt * 1.8)
+        st.zoomBoost += ((st.phase === 'strike' ? 1.06 : 1.0) - st.zoomBoost) * Math.min(1, rawDt * 4)
 
-        if (st.strikeProgress >= 1) {
-          const keeperScreenX = w * 0.5 + st.keeperX + st.keeperDiveDir * st.keeperDiveProgress * gr.gW * 0.24
-          const distKeeper = Math.abs(st.strikeTargetX - keeperScreenX)
-          const saved =
-            !st.strikeWillMiss &&
-            st.strikeQuality === 'good' &&
-            distKeeper < gr.gW * 0.14 &&
-            st.strikeTargetY > gr.top + 18
+        if (st.keeperDiveDir !== 0) {
+          st.keeperDiveProgress = Math.min(1, st.keeperDiveProgress + dt * 2.6)
+          st.keeperX += (st.keeperDiveTargetX - st.keeperX) * Math.min(1, dt * 6)
+        }
 
-          if (!st.strikeWillMiss && !saved) {
-            const nextCombo = st.combo + 1
-            const basePts = st.strikeQuality === 'perfect' ? 300 : 160
-            const pts = basePts * Math.min(5, nextCombo)
-            st.score += pts
-            st.combo = nextCombo
-            st.bestCombo = Math.max(st.bestCombo, nextCombo)
-            st.goals += 1
-            if (st.strikeQuality === 'perfect') st.perfects += 1
-            st.excitement = 1
-            st.shake = st.strikeQuality === 'perfect' ? 10 : 6
-            soundEngine.playNetSwish()
-            soundEngine.playGoalCheer(st.strikeQuality === 'perfect')
-            spawnBurst(st.particles, st.strikeTargetX, st.strikeTargetY, st.strikeQuality === 'perfect' ? 28 : 16, st.strikeQuality === 'perfect' ? '#fde047' : '#4ade80', { speed: 210 })
-            setBanner({
-              text: st.strikeQuality === 'perfect' ? CROSS_STYLES[st.crossKind].callout : 'GOLAÇO!',
-              sub: `+${pts} pts${nextCombo >= 2 ? ` • Combo ×${nextCombo}` : ''}`,
-              color: st.strikeQuality === 'perfect' ? '#fde047' : '#4ade80',
-            })
-          } else if (saved) {
-            st.combo = 0
-            st.shake = 6
-            soundEngine.playSave(0.95)
-            soundEngine.playMissGroan()
-            spawnBurst(st.particles, st.strikeTargetX, st.strikeTargetY, 14, '#38bdf8', { speed: 150 })
-            setBanner({ text: 'DEFENDEU!', sub: 'Timing perfeito evita o goleiro!', color: '#38bdf8' })
-          } else {
-            st.combo = 0
-            st.shake = 5
-            soundEngine.playMissGroan()
-            setBanner({
-              text: st.strikeQuality === 'early' ? 'CHUTE MASCADO!' : 'ISOLOU!',
-              sub: st.strikeQuality === 'early' ? 'Você bateu cedo demais' : 'Você bateu tarde demais',
-              color: '#f87171',
-            })
+        if (st.ballVel.z !== 0 || st.ballVel.x !== 0 || st.ballVel.y !== 0) {
+          const steps = 4
+          const sub = dt / steps
+          for (let i = 0; i < steps; i++) {
+            const prevZ = st.ballPos.z
+            const spd = Math.hypot(st.ballVel.x, st.ballVel.y, st.ballVel.z)
+            const drag = AIR_DRAG * spd
+            st.ballVel.x += -drag * st.ballVel.x * sub
+            st.ballVel.y += (-drag * st.ballVel.y - GRAVITY) * sub
+            st.ballVel.z += -drag * st.ballVel.z * sub
+            st.ballPos.x += st.ballVel.x * sub
+            st.ballPos.y += st.ballVel.y * sub
+            st.ballPos.z += st.ballVel.z * sub
+            st.ballRot += spd * 2.4 * sub
+
+            if (st.ballPos.y <= BALL_RADIUS) {
+              st.ballPos.y = BALL_RADIUS
+              if (st.ballVel.y < -1) st.ballVel.y = -st.ballVel.y * 0.5
+              else st.ballVel.y = 0
+              st.ballVel.x *= 0.86
+              st.ballVel.z *= 0.86
+            }
+
+            if (Math.abs(st.ballPos.x) < GOAL_HALF_W && st.ballPos.y < GOAL_HEIGHT && st.ballPos.z < -GOAL_DEPTH + BALL_RADIUS) {
+              st.ballPos.z = -GOAL_DEPTH + BALL_RADIUS
+              if (st.ballVel.z < -1.5) {
+                st.ripples.push({
+                  x: st.ballPos.x,
+                  y: st.ballPos.y,
+                  z: -GOAL_DEPTH,
+                  age: 0,
+                  strength: Math.min(1.4, Math.abs(st.ballVel.z) / 14),
+                  side: 'back',
+                })
+                st.ballVel.z = -st.ballVel.z * 0.16
+                st.ballVel.x *= 0.4
+              } else {
+                st.ballVel.z = 0
+              }
+            }
+
+            if (!st.strikeResolved && st.phase === 'strike') {
+              // Defesa do goleiro em z = 0.35m (timing perfeito reduz alcance efetivo)
+              if (prevZ > 0.35 && st.ballPos.z <= 0.35) {
+                const reachX = st.strikeQuality === 'perfect' ? 0.55 : 0.98
+                if (Math.abs(st.ballPos.x - st.keeperX) < reachX && st.ballPos.y < 1.98) {
+                  st.strikeResolved = true
+                  st.keeperGloveFlash = 1
+                  st.combo = 0
+                  st.ballVel.z = Math.abs(st.ballVel.z) * 0.45 + 3.5
+                  st.ballVel.x = (st.ballPos.x >= st.keeperX ? 1 : -1) * 5.2
+                  st.ballVel.y = 4.2
+                  st.shake = 6
+                  soundEngine.playSave(0.95)
+                  soundEngine.playMissGroan()
+                  setCombo(0)
+                  setBanner({ text: 'DEFENDEU!', sub: 'No timing dourado o goleiro não alcança!', color: '#38bdf8' })
+                  st.phase = 'result'
+                  st.resultTimer = 1.25
+                  setPhase('result')
+                }
+              }
+
+              // Linha do gol (z = 0)
+              if (!st.strikeResolved && prevZ > 0 && st.ballPos.z <= 0) {
+                st.strikeResolved = true
+                const bx = st.ballPos.x
+                const by = st.ballPos.y
+                const hitPost =
+                  (Math.abs(Math.abs(bx) - GOAL_HALF_W) < POST_RADIUS + BALL_RADIUS * 0.8 && by <= GOAL_HEIGHT + POST_RADIUS) ||
+                  (Math.abs(by - GOAL_HEIGHT) < POST_RADIUS + BALL_RADIUS * 0.8 && Math.abs(bx) <= GOAL_HALF_W + POST_RADIUS)
+
+                if (hitPost) {
+                  st.combo = 0
+                  st.ballVel.z = Math.abs(st.ballVel.z) * 0.4
+                  st.ballVel.y = 3.5
+                  st.shake = 9
+                  soundEngine.playPostClang(1.0)
+                  soundEngine.playMissGroan()
+                  setCombo(0)
+                  setBanner({ text: 'NA TRAVE!', sub: 'Quase um golaço!', color: '#facc15' })
+                } else if (Math.abs(bx) < GOAL_HALF_W - BALL_RADIUS * 0.3 && by > 0 && by < GOAL_HEIGHT - BALL_RADIUS * 0.25) {
+                  const nextCombo = st.combo + 1
+                  const basePts = st.strikeQuality === 'perfect' ? 300 : 160
+                  const pts = basePts * Math.min(5, nextCombo)
+                  st.score += pts
+                  st.combo = nextCombo
+                  st.bestCombo = Math.max(st.bestCombo, nextCombo)
+                  st.goals += 1
+                  if (st.strikeQuality === 'perfect') st.perfects += 1
+                  st.excitement = 1
+                  st.shake = st.strikeQuality === 'perfect' ? 10 : 6
+                  soundEngine.playNetSwish()
+                  soundEngine.playGoalCheer(st.strikeQuality === 'perfect')
+                  const cam = createCamera(CAM_ANCHOR, w, h, { zoom: st.zoomBoost })
+                  const gp = projectPoint(st.ballPos, cam, w, h)
+                  if (gp.visible) {
+                    spawnBurst(st.particles, gp.x, gp.y, st.strikeQuality === 'perfect' ? 28 : 18, st.strikeQuality === 'perfect' ? '#fde047' : '#4ade80', { speed: 215 })
+                  }
+                  setScore(st.score)
+                  setCombo(st.combo)
+                  setGoals(st.goals)
+                  setPerfects(st.perfects)
+                  setBestCombo(st.bestCombo)
+                  setBanner({
+                    text: st.strikeQuality === 'perfect' ? CROSS_STYLES[st.crossKind].callout : 'GOLAÇO!',
+                    sub: `+${pts} pts${nextCombo >= 2 ? ` • Combo ×${Math.min(5, nextCombo)}` : ''}`,
+                    color: st.strikeQuality === 'perfect' ? '#fde047' : '#4ade80',
+                  })
+                } else {
+                  st.combo = 0
+                  st.shake = 5
+                  soundEngine.playMissGroan()
+                  setCombo(0)
+                  setBanner({
+                    text: st.strikeQuality === 'early' ? 'CHUTE MASCADO!' : 'ISOLOU!',
+                    sub: st.strikeQuality === 'early' ? 'Você bateu cedo demais' : 'Você bateu tarde demais',
+                    color: '#f87171',
+                  })
+                }
+                st.phase = 'result'
+                st.resultTimer = 1.25
+                setPhase('result')
+              }
+            }
           }
-          setScore(st.score)
-          setCombo(st.combo)
-          setGoals(st.goals)
-          setPerfects(st.perfects)
-          setBestCombo(st.bestCombo)
-          st.phase = 'result'
-          st.resultTimer = 1.25
-          setPhase('result')
+          if (st.phase === 'strike') {
+            st.ballTrail.push({ ...st.ballPos })
+            if (st.ballTrail.length > 16) st.ballTrail.shift()
+          }
         }
-      } else if (st.phase === 'result') {
-        st.resultTimer -= rawDt
-        if (st.resultTimer <= 0) {
-          if (st.ballIndex >= TOTAL_BALLS) finishGame()
-          else spawnNextCross(st.ballIndex + 1)
+
+        if (st.phase === 'result') {
+          st.resultTimer -= rawDt
+          if (st.resultTimer <= 0) {
+            if (st.ballIndex >= TOTAL_BALLS) finishGame()
+            else spawnNextCross(st.ballIndex + 1)
+          }
         }
       }
 
-      // === RENDERIZAÇÃO ===
-      const sx = st.shake > 0 ? (Math.random() - 0.5) * st.shake * 1.6 : 0
-      const sy = st.shake > 0 ? (Math.random() - 0.5) * st.shake * 1.2 : 0
+      // === RENDERIZAÇÃO 3D REAL ===
+      const sx = st.shake > 0 ? (Math.random() - 0.5) * st.shake * 1.5 : 0
+      const sy = st.shake > 0 ? (Math.random() - 0.5) * st.shake * 1.1 : 0
+      const cam = createCamera(CAM_ANCHOR, w, h, {
+        followBall: st.phase === 'strike' ? st.ballPos : undefined,
+        zoom: st.zoomBoost,
+        shakeX: sx * 0.015,
+        shakeY: sy * 0.015,
+      })
+
       ctx.save()
-      ctx.translate(sx, sy)
+      drawFootballStage3D(ctx, {
+        width: w,
+        height: h,
+        camera: cam,
+        skyTheme: 'night',
+        time: st.time,
+        crowdExcitement: st.excitement,
+        ripples: st.ripples,
+      })
 
-      const horizonY = gr.bottom - 14
-      drawOlympicSky(ctx, w, horizonY, 'night', st.time)
-      drawOlympicStands(ctx, w, horizonY, 'night', st.time, st.excitement, ['VOLEIO', 'BICICLETA', country.code, 'SHOW!'])
-
-      const turf = ctx.createLinearGradient(0, horizonY, 0, h)
-      turf.addColorStop(0, '#14532d')
-      turf.addColorStop(0.5, '#166534')
-      turf.addColorStop(1, '#0d3f1d')
-      ctx.fillStyle = turf
-      ctx.fillRect(0, horizonY, w, h - horizonY)
-
-      // Rede
-      ctx.fillStyle = 'rgba(15,23,42,0.34)'
-      ctx.fillRect(gr.left, gr.top, gr.gW, gr.gH)
-      ctx.strokeStyle = 'rgba(248,250,252,0.16)'
-      ctx.lineWidth = 1
-      for (let nx = gr.left + 20; nx < gr.right; nx += 22) {
-        ctx.beginPath()
-        ctx.moveTo(nx, gr.top)
-        ctx.lineTo(nx, gr.bottom)
-        ctx.stroke()
+      // Flash da mira no ponto do gol tocado
+      if (st.strikeMarker) {
+        const mp = projectPoint({ x: st.strikeMarker.x, y: st.strikeMarker.y, z: 0 }, cam, w, h)
+        if (mp.visible) {
+          ctx.save()
+          ctx.strokeStyle = st.strikeMarker.color
+          ctx.globalAlpha = Math.max(0, st.strikeMarker.ttl / 0.48)
+          ctx.lineWidth = 3.5
+          ctx.beginPath()
+          ctx.arc(mp.x, mp.y, 16 + (1 - st.strikeMarker.ttl / 0.48) * 14, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.restore()
+        }
       }
-      for (let ny = gr.top + 18; ny < gr.bottom; ny += 18) {
-        ctx.beginPath()
-        ctx.moveTo(gr.left, ny)
-        ctx.lineTo(gr.right, ny)
-        ctx.stroke()
-      }
+
+      const drawList: Array<{ depth: number; draw: () => void }> = []
 
       // Goleiro rival
-      const kH = gr.gH * 0.78
-      const kW = kH * (0.52 / 1.88)
-      const keeperDrawX = w * 0.5 + st.keeperX + st.keeperDiveDir * st.keeperDiveProgress * gr.gW * 0.24
-      drawAthleticGoalkeeper(ctx, {
-        x: keeperDrawX,
-        y: gr.bottom,
-        h: kH,
-        w: kW,
-        diveAngle: st.keeperDiveDir * st.keeperDiveProgress * 1.05,
-        diveDir: st.keeperDiveDir,
-        diving: st.keeperDiveProgress > 0.08,
-        time: st.time,
-        gloveFlash: 0,
-      })
-
-      // Traves
-      ctx.strokeStyle = '#f8fafc'
-      ctx.lineWidth = 9
-      ctx.lineJoin = 'round'
-      ctx.beginPath()
-      ctx.moveTo(gr.left, gr.bottom)
-      ctx.lineTo(gr.left, gr.top)
-      ctx.lineTo(gr.right, gr.top)
-      ctx.lineTo(gr.right, gr.bottom)
-      ctx.stroke()
-
-      // Ponta que cruza na lateral
-      const wingerX = st.crossSide < 0 ? Math.max(24, w * 0.06) : Math.min(w - 24, w * 0.94)
-      const wingerY = gr.bottom + (h - gr.bottom) * 0.42
-      drawAthleticPlayer(ctx, {
-        x: wingerX,
-        y: wingerY,
-        height: Math.max(58, Math.min(92, h * 0.14)),
-        width: Math.max(17, Math.min(26, h * 0.04)),
-        view: 'front',
-        pose: 'striker',
-        jerseyPrimary: country.primary,
-        jerseySecondary: country.secondary,
-        shortsColor: country.secondary,
-        sockColor: country.primary,
-        jerseyNumber: st.crossSide < 0 ? 11 : 7,
-        followKick: st.phase === 'cross' && st.crossProgress < 0.25 ? 0.7 : 0,
-      })
-
-      // Atacante #9 na marca do pênalti (com animação de bicicleta/cabeçada!)
-      const strikerH = Math.max(78, Math.min(134, (h - gr.bottom) * 0.65))
-      const strikerBaseY = Math.min(h - 22, gr.bottom + (h - gr.bottom) * 0.62)
-      const bicycleTilt = st.crossKind === 'BICICLETA' && st.strikerAnim > 0 ? -0.95 * Math.sin(Math.min(1, st.strikeProgress * 1.4) * Math.PI) : 0
-      const jumpLift = st.strikerAnim > 0 ? Math.sin(Math.min(1, st.strikeProgress * 1.5) * Math.PI) * (st.crossKind === 'BICICLETA' ? 42 : st.crossKind === 'CABEÇADA' ? 36 : 16) : 0
-      drawAthleticPlayer(ctx, {
-        x: w * 0.5 - 12,
-        y: strikerBaseY - jumpLift,
-        height: strikerH,
-        width: strikerH * 0.27,
-        view: 'back',
-        pose: 'teammate',
-        jerseyPrimary: country.primary,
-        jerseySecondary: country.secondary,
-        shortsColor: country.secondary,
-        sockColor: country.primary,
-        jerseyNumber: 9,
-        headerReach: st.crossKind === 'CABEÇADA' && st.strikerAnim > 0,
-        bodyTilt: bicycleTilt,
-        followKick: st.strikerAnim > 0 ? 0.9 : 0,
-      })
-
-      // Rastro do chute
-      if (st.trail.length >= 2) {
-        const tc = st.strikeQuality === 'perfect' ? '#fde047' : CROSS_STYLES[st.crossKind].color
-        for (let i = 1; i < st.trail.length; i++) {
-          const ratio = i / st.trail.length
-          ctx.strokeStyle = tc
-          ctx.globalAlpha = ratio * 0.72
-          ctx.lineWidth = Math.max(2, 10 * ratio)
-          ctx.beginPath()
-          ctx.moveTo(st.trail[i - 1].x, st.trail[i - 1].y)
-          ctx.lineTo(st.trail[i].x, st.trail[i].y)
-          ctx.stroke()
-        }
-        ctx.globalAlpha = 1
-      }
-
-      // Bola + anel de timing
-      if (st.phase === 'cross') {
-        const bp = getCrossBallPos(w, h, st.crossProgress, st.crossSide, st.crossKind)
-        const diff = Math.abs(st.crossProgress - 0.78)
-        const ringColor = diff <= 0.075 ? '#fde047' : diff <= 0.165 ? '#4ade80' : st.crossProgress > 0.78 ? '#ef4444' : '#38bdf8'
-        const ringR = Math.max(18, 18 + (1 - Math.min(1, st.crossProgress / 0.78)) * 58)
-
-        // Alvo sutil no ponto ideal
-        ctx.strokeStyle = 'rgba(255,255,255,0.28)'
-        ctx.lineWidth = 2
-        ctx.setLineDash([5, 4])
-        ctx.beginPath()
-        ctx.arc(bp.targetX, bp.targetY, 24, 0, Math.PI * 2)
-        ctx.stroke()
-        ctx.setLineDash([])
-
-        // Anel que contrai na bola
-        ctx.strokeStyle = ringColor
-        ctx.lineWidth = diff <= 0.075 ? 4.5 : 3
-        ctx.beginPath()
-        ctx.arc(bp.x, bp.y, ringR, 0, Math.PI * 2)
-        ctx.stroke()
-
-        drawOlympicSoccerBall(ctx, bp.x, bp.y, 18, st.time * 10, { glowColor: ringColor })
-      } else if (st.phase === 'strike' || st.phase === 'result') {
-        const t = st.phase === 'result' ? 1 : st.strikeProgress
-        const bx = st.strikeStartX + (st.strikeTargetX - st.strikeStartX) * t
-        const by = st.strikeStartY + (st.strikeTargetY - st.strikeStartY) * t - Math.sin(t * Math.PI) * 26
-        drawOlympicSoccerBall(ctx, bx, by, Math.max(9, 18 * (1 - t * 0.45)), st.time * 18, {
-          glowColor: st.strikeQuality === 'perfect' ? '#fde047' : undefined,
+      const kgP = projectPoint({ x: st.keeperX, y: 0, z: 0.35 }, cam, w, h)
+      if (kgP.visible) {
+        drawList.push({
+          depth: kgP.depth,
+          draw: () => {
+            const s = kgP.scale
+            ctx.fillStyle = 'rgba(0,0,0,0.36)'
+            ctx.beginPath()
+            ctx.ellipse(kgP.x, kgP.y, (st.keeperDiveDir !== 0 ? 0.7 : 0.42) * s, 0.1 * s, 0, 0, Math.PI * 2)
+            ctx.fill()
+            drawAthleticGoalkeeper(ctx, {
+              x: kgP.x,
+              y: kgP.y,
+              h: 1.88 * s,
+              w: 0.52 * s,
+              diveAngle: st.keeperDiveDir * st.keeperDiveProgress * 1.05,
+              diveDir: st.keeperDiveDir,
+              diving: st.keeperDiveProgress > 0.08,
+              time: st.time,
+              gloveFlash: st.keeperGloveFlash,
+            })
+          },
         })
       }
+
+      // Marcador rival nas bolas 6..10
+      if (st.markerActive) {
+        const mkP = projectPoint({ x: -st.crossSide * 1.35, y: st.markerJumpY, z: 9.4 }, cam, w, h)
+        const mkG = projectPoint({ x: -st.crossSide * 1.35, y: 0, z: 9.4 }, cam, w, h)
+        if (mkP.visible && mkG.visible) {
+          drawList.push({
+            depth: mkG.depth,
+            draw: () => {
+              const s = mkP.scale
+              ctx.fillStyle = 'rgba(0,0,0,0.3)'
+              ctx.beginPath()
+              ctx.ellipse(mkG.x, mkG.y, 0.3 * s, 0.09 * s, 0, 0, Math.PI * 2)
+              ctx.fill()
+              drawAthleticPlayer(ctx, {
+                x: mkP.x,
+                y: mkP.y,
+                height: 1.82 * s,
+                width: 0.46 * s,
+                view: 'front',
+                pose: 'marker',
+                jerseyPrimary: '#dc2626',
+                jerseySecondary: '#ffffff',
+                shortsColor: '#1e293b',
+                sockColor: '#f8fafc',
+                jerseyNumber: 4,
+                airborne: st.markerJumpY > 0.12,
+              })
+            },
+          })
+        }
+      }
+
+      // Ponta que cruza
+      const wgP = projectPoint({ x: st.crossSide * 9.8, y: 0, z: 12.2 }, cam, w, h)
+      if (wgP.visible) {
+        drawList.push({
+          depth: wgP.depth,
+          draw: () => {
+            const s = wgP.scale
+            ctx.fillStyle = 'rgba(0,0,0,0.32)'
+            ctx.beginPath()
+            ctx.ellipse(wgP.x, wgP.y, 0.32 * s, 0.1 * s, 0, 0, Math.PI * 2)
+            ctx.fill()
+            drawAthleticPlayer(ctx, {
+              x: wgP.x,
+              y: wgP.y,
+              height: 1.8 * s,
+              width: 0.46 * s,
+              view: 'front',
+              pose: 'striker',
+              jerseyPrimary: country.primary,
+              jerseySecondary: country.secondary,
+              shortsColor: country.secondary,
+              sockColor: country.primary,
+              jerseyNumber: st.crossSide < 0 ? 11 : 7,
+              followKick: st.phase === 'cross' && st.crossProgress < 0.25 ? 0.75 : 0,
+            })
+          },
+        })
+      }
+
+      // Atacante #9 (com bicicleta rotacionando no centro do tronco!)
+      const stG = projectPoint({ x: STRIKER_POS.x, y: 0, z: STRIKER_POS.z }, cam, w, h)
+      const jumpY =
+        st.strikerAnim > 0
+          ? Math.sin(Math.min(1, 1 - st.strikerAnim) * Math.PI) *
+            (st.crossKind === 'BICICLETA' ? 0.95 : st.crossKind === 'CABEÇADA' ? 0.85 : 0.32)
+          : 0
+      const stP = projectPoint({ x: STRIKER_POS.x, y: jumpY, z: STRIKER_POS.z }, cam, w, h)
+      if (stP.visible && stG.visible) {
+        drawList.push({
+          depth: stG.depth,
+          draw: () => {
+            const s = stP.scale
+            const shScale = Math.max(0.5, 1 - jumpY * 0.35)
+            ctx.fillStyle = 'rgba(0,0,0,0.36)'
+            ctx.beginPath()
+            ctx.ellipse(stG.x, stG.y, 0.35 * s * shScale, 0.1 * s * shScale, 0, 0, Math.PI * 2)
+            ctx.fill()
+
+            const pH = 1.84 * s
+            const pW = 0.48 * s
+            ctx.save()
+            if (st.crossKind === 'BICICLETA' && st.strikerAnim > 0) {
+              // Rotaciona em torno do CENTRO DO TRONCO para parecer uma bicicleta real!
+              ctx.translate(stP.x, stP.y - pH * 0.5)
+              ctx.rotate(-1.35 * Math.sin(Math.min(1, 1 - st.strikerAnim) * Math.PI))
+              ctx.translate(-stP.x, -(stP.y - pH * 0.5))
+            }
+            drawAthleticPlayer(ctx, {
+              x: stP.x,
+              y: stP.y,
+              height: pH,
+              width: pW,
+              view: 'back',
+              pose: 'teammate',
+              jerseyPrimary: country.primary,
+              jerseySecondary: country.secondary,
+              shortsColor: country.secondary,
+              sockColor: country.primary,
+              jerseyNumber: 9,
+              headerReach: st.crossKind === 'CABEÇADA' && st.strikerAnim > 0,
+              followKick: st.strikerAnim > 0 ? 0.9 : 0,
+            })
+            ctx.restore()
+          },
+        })
+      }
+
+      // Rastro do chute
+      if (st.ballTrail.length > 1) {
+        const mid = projectPoint(st.ballTrail[Math.floor(st.ballTrail.length / 2)], cam, w, h)
+        drawList.push({
+          depth: Math.max(mid.depth, kgP.depth + 0.01) - 0.5,
+          draw: () => {
+            const tc = st.strikeQuality === 'perfect' ? '#fde047' : CROSS_STYLES[st.crossKind].color
+            for (let i = 1; i < st.ballTrail.length; i++) {
+              const p0 = projectPoint(st.ballTrail[i - 1], cam, w, h)
+              const p1 = projectPoint(st.ballTrail[i], cam, w, h)
+              if (!p0.visible || !p1.visible) continue
+              const ratio = i / st.ballTrail.length
+              ctx.strokeStyle = tc
+              ctx.globalAlpha = ratio * 0.72
+              ctx.lineWidth = Math.max(2, BALL_RADIUS * p1.scale * 1.2 * ratio)
+              ctx.lineCap = 'round'
+              ctx.beginPath()
+              ctx.moveTo(p0.x, p0.y)
+              ctx.lineTo(p1.x, p1.y)
+              ctx.stroke()
+            }
+            ctx.globalAlpha = 1
+          },
+        })
+      }
+
+      // Bola 3D + Anel de timing
+      const bp = projectPoint(st.ballPos, cam, w, h)
+      if (bp.visible && st.phase !== 'intro') {
+        drawList.push({
+          depth: bp.depth,
+          draw: () => {
+            drawBallShadow3D(ctx, cam, w, h, st.ballPos)
+            const r = Math.max(5, BALL_RADIUS * bp.scale)
+            let glowColor: string | undefined = st.strikeQuality === 'perfect' && st.phase === 'strike' ? '#fde047' : undefined
+
+            if (st.phase === 'cross') {
+              const ideal = projectPoint({ x: 0, y: CROSS_STYLES[st.crossKind].strikeY, z: STRIKER_POS.z - 0.15 }, cam, w, h)
+              if (ideal.visible) {
+                ctx.save()
+                ctx.strokeStyle = 'rgba(255,255,255,0.32)'
+                ctx.lineWidth = 2
+                ctx.setLineDash([5, 5])
+                ctx.beginPath()
+                ctx.arc(ideal.x, ideal.y, Math.max(16, r * 1.4), 0, Math.PI * 2)
+                ctx.stroke()
+                ctx.setLineDash([])
+                ctx.restore()
+              }
+
+              const diff = Math.abs(st.crossProgress - 0.78)
+              const ringCol = diff <= 0.085 ? '#fde047' : diff <= 0.185 ? '#4ade80' : st.crossProgress > 0.78 ? '#ef4444' : '#38bdf8'
+              const ringR = Math.max(r * 1.25, r * 1.25 + (1 - Math.min(1, st.crossProgress / 0.78)) * 54)
+              ctx.save()
+              ctx.strokeStyle = ringCol
+              ctx.lineWidth = diff <= 0.085 ? 4.5 : 3
+              ctx.beginPath()
+              ctx.arc(bp.x, bp.y, ringR, 0, Math.PI * 2)
+              ctx.stroke()
+              ctx.restore()
+              glowColor = ringCol
+            }
+
+            drawOlympicSoccerBall(ctx, bp.x, bp.y, r, st.ballRot, { glowColor })
+          },
+        })
+      }
+
+      drawList.sort((a, b) => b.depth - a.depth)
+      for (const item of drawList) item.draw()
 
       drawParticles2D(ctx, st.particles)
       ctx.restore()
@@ -513,7 +733,7 @@ export function VolleyChallengeMode({
 
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [country.code, country.primary, country.secondary, finishGame, spawnNextCross])
+  }, [country.primary, country.secondary, finishGame, spawnNextCross])
 
   return (
     <div className="oh-full-game">
@@ -578,7 +798,7 @@ export function VolleyChallengeMode({
         <div className="oh-center-banner oh-glass">
           <div className="oh-res-big good">Voleio &amp; Bicicleta</div>
           <p className="oh-res-note">
-            <strong>10 cruzamentos</strong> na grande área! Toque no canto do gol no instante em que o anel ficar <strong>verde</strong> ou <strong>dourado</strong> para soltar voleios e bicicletas indefensáveis.
+            <strong>10 cruzamentos 3D</strong> na grande área! Toque no canto do gol quando o anel ficar <strong>verde</strong> ou <strong>dourado</strong> para soltar voleios e bicicletas indefensáveis.
           </p>
           <button className="oh-primary-btn" onClick={startGame}>
             Começar Desafio

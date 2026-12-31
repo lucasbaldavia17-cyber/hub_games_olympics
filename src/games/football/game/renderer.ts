@@ -1623,3 +1623,175 @@ function drawSwipeOverlays(ctx: CanvasRenderingContext2D, state: RenderContextSt
 
   ctx.restore()
 }
+
+export interface FootballStage3DOptions {
+  width: number
+  height: number
+  camera: Camera
+  skyTheme: SkyTheme
+  time: number
+  crowdExcitement: number
+  ripples?: NetRipple[]
+  showGoal?: boolean
+  ballSpot?: { x: number; z: number }
+}
+
+/**
+ * Renderiza o estádio olímpico completo em 3D real (céu, arquibancadas, refletores,
+ * faixas de gramado, linhas oficiais da área e gol 3D com rede ondulável).
+ * Reutilizado pelos modos Pênaltis e Voleio & Bicicleta.
+ */
+export function drawFootballStage3D(
+  ctx: CanvasRenderingContext2D,
+  opts: FootballStage3DOptions
+): { horizonY: number } {
+  const {
+    width,
+    height,
+    camera,
+    skyTheme,
+    time,
+    crowdExcitement,
+    ripples = [],
+    showGoal = true,
+    ballSpot,
+  } = opts
+  const palette = SKY_PALETTES[skyTheme]
+  const horizonP = projectPoint({ x: 0, y: 0, z: -260 }, camera, width, height)
+  const horizonY = Math.max(height * 0.24, Math.min(height * 0.46, horizonP.y))
+
+  const minimalState: RenderContextState = {
+    width,
+    height,
+    time,
+    camera,
+    skyTheme,
+    phase: 'aiming',
+    gameMode: 'practice',
+    controlMode: 'classic',
+    kickType: 'placed',
+    situation: 'direct',
+    ballStart: ballSpot ?? { x: -999, z: -999 },
+    ball: {
+      pos: { x: 0, y: BALL_RADIUS, z: 11 },
+      vel: { x: 0, y: 0, z: 0 },
+      spinX: 0,
+      spinY: 0,
+      rotAngle: 0,
+      rotAxis: 0,
+      kickType: 'placed',
+      active: false,
+      time: 0,
+      knucklePhase: 0,
+      touchedPost: false,
+      touchedKeeper: false,
+      touchedWall: false,
+      touchedTeammate: false,
+      teammateFinishType: null,
+      touchedMarker: false,
+      bounced: false,
+      passedUnderWall: false,
+      passedOverWall: false,
+      peakY: BALL_RADIUS,
+      trail: [],
+    },
+    wall: [],
+    teammates: [],
+    markers: [],
+    keeper: {
+      x: 0,
+      y: 0,
+      z: 0.28,
+      startX: 0,
+      targetX: 0,
+      targetY: 1,
+      diveProgress: 0,
+      diving: false,
+      diveDir: 0,
+      diveHeight: 'mid',
+      reactionTimer: 0.2,
+      reacted: false,
+      reachX: 0.85,
+      reachY: 1.85,
+      leanBias: 0,
+      gloveFlash: 0,
+      predictedX: 0,
+      predictedY: 1,
+      skill: 0.5,
+    },
+    wind: { speed: 0, angleDeg: 0, ax: 0, az: 0 },
+    targets: [],
+    ripples,
+    particles: [],
+    classic: {
+      step: 0,
+      aimValue: 0,
+      aimDir: 1,
+      powerValue: 0.5,
+      powerDir: 1,
+      curveValue: 0,
+      curveDir: 1,
+      lockedAim: false,
+      lockedPower: false,
+      lockedCurve: false,
+    },
+    swipe: {
+      active: false,
+      startX: 0,
+      startY: 0,
+      currX: 0,
+      currY: 0,
+      points: [],
+      aimNorm: 0,
+      heightNorm: 0.5,
+      curveNorm: 0,
+      powerPct: 50,
+    },
+    runupProgress: 0,
+    strikerFollowThrough: 0,
+    crowdExcitement,
+    hasUsedSwipe: true,
+    slowMoActive: false,
+  }
+
+  drawSky(ctx, width, height, horizonY, palette, skyTheme, time)
+  drawStadiumBackdrop(ctx, minimalState, palette, horizonY)
+  drawPitch(ctx, minimalState, palette, horizonY)
+  if (showGoal) {
+    drawGoalNet(ctx, minimalState)
+    drawGoalPosts(ctx, minimalState)
+  }
+
+  return { horizonY }
+}
+
+/**
+ * Desenha a sombra realista da bola projetada no gramado (y = 0) em coordenadas 3D.
+ */
+export function drawBallShadow3D(
+  ctx: CanvasRenderingContext2D,
+  camera: Camera,
+  width: number,
+  height: number,
+  pos: Vec3
+): void {
+  const sp = projectPoint({ x: pos.x, y: 0, z: pos.z }, camera, width, height)
+  if (!sp.visible) return
+  const hNorm = Math.max(0, Math.min(1, pos.y / 4.2))
+  const alpha = 0.44 * (1 - hNorm * 0.55)
+  const rScale = 1 + hNorm * 0.35
+  ctx.save()
+  ctx.fillStyle = `rgba(0,0,0,${alpha.toFixed(3)})`
+  ctx.beginPath()
+  ctx.ellipse(
+    sp.x,
+    sp.y,
+    Math.max(2.5, BALL_RADIUS * 1.15 * sp.scale * rScale),
+    Math.max(1.2, BALL_RADIUS * 0.42 * sp.scale * rScale),
+    0,
+    0,
+    Math.PI * 2
+  )
+  ctx.fill()
+  ctx.restore()
+}
