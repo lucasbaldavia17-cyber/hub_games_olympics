@@ -55,7 +55,7 @@ export const KICK_PROFILES: Record<KickType, KickProfile> = {
     tip: 'Ângulo fechado, longa e barreira cheia',
     speedRange: [23.0, 28.5],
     loftBias: 0.03,
-    magnusMultiplier: 1.45,
+    magnusMultiplier: 1.70,
     windSensitivity: 0.9,
     dipStrength: 1.1,
     knuckleWobble: 0,
