@@ -10,69 +10,110 @@ export function FootballArtwork({ mode }: FootballArtworkProps) {
       <svg viewBox="0 0 280 120" className="oh-art-svg">
         <defs>
           <linearGradient id="fb-hb-bg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#1e1b4b" />
-            <stop offset="68%" stopColor="#312e81" />
-            <stop offset="69%" stopColor="#15803d" />
+            <stop offset="0%" stopColor="#0f172a" />
+            <stop offset="32%" stopColor="#312e81" />
+            <stop offset="68%" stopColor="#4338ca" />
+            <stop offset="69%" stopColor="#16a34a" />
             <stop offset="100%" stopColor="#052e16" />
           </linearGradient>
+          <radialGradient id="fb-hb-light-l" cx="0.18" cy="0.06" r="0.58">
+            <stop offset="0%" stopColor="#fef08a" stopOpacity="0.55" />
+            <stop offset="45%" stopColor="#fde047" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#fde047" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="fb-hb-light-r" cx="0.82" cy="0.06" r="0.58">
+            <stop offset="0%" stopColor="#bae6fd" stopOpacity="0.55" />
+            <stop offset="45%" stopColor="#38bdf8" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="fb-hb-fire" x1="0" y1="0.5" x2="1" y2="0.5">
+            <stop offset="0%" stopColor="#ef4444" stopOpacity="0" />
+            <stop offset="45%" stopColor="#f97316" stopOpacity="0.72" />
+            <stop offset="85%" stopColor="#facc15" stopOpacity="0.96" />
+            <stop offset="100%" stopColor="#fef9c3" stopOpacity="1" />
+          </linearGradient>
+          <radialGradient id="fb-hb-ball-glow" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0%" stopColor="#fef08a" stopOpacity="0.95" />
+            <stop offset="50%" stopColor="#f97316" stopOpacity="0.5" />
+            <stop offset="100%" stopColor="#ef4444" stopOpacity="0" />
+          </radialGradient>
         </defs>
         <rect width="280" height="120" fill="url(#fb-hb-bg)" />
-        {/* Traves laterais */}
-        <path d="M6 88 V36 H28" fill="none" stroke="#f8fafc" strokeWidth="4" />
-        <path d="M274 88 V36 H252" fill="none" stroke="#f8fafc" strokeWidth="4" />
-        {/* Cabeçudinho A */}
-        <g transform="translate(86,68)">
-          <rect x="-10" y="10" width="20" height="14" rx="5" fill="#facc15" />
-          <circle cx="0" cy="-4" r="18" fill="#f2c097" stroke="#0f172a" strokeWidth="2.5" />
-          <path d="M-16,-12 Q0,-26 16,-12 Z" fill="#1e293b" />
-          <circle cx="7" cy="-5" r="2.8" fill="#0f172a" />
-          <rect x="6" y="18" width="14" height="7" rx="3" fill="#0f172a" />
+        {/* Holofotes vívidos do estádio */}
+        <polygon points="34,0 132,90 0,90" fill="url(#fb-hb-light-l)" />
+        <polygon points="246,0 280,90 148,90" fill="url(#fb-hb-light-r)" />
+        <circle cx="46" cy="10" r="3.5" fill="#fef9c3" />
+        <circle cx="56" cy="10" r="3" fill="#fef08a" opacity="0.85" />
+        <circle cx="234" cy="10" r="3.5" fill="#e0f2fe" />
+        <circle cx="224" cy="10" r="3" fill="#bae6fd" opacity="0.85" />
+        {/* Faixas do gramado e linha de meio-campo */}
+        <rect x="0" y="82" width="280" height="38" fill="#15803d" opacity="0.45" />
+        {[0, 70, 140, 210].map((x) => (
+          <rect key={x} x={x} y="82" width="35" height="38" fill="rgba(255,255,255,0.06)" />
+        ))}
+        <line x1="0" y1="83" x2="280" y2="83" stroke="rgba(255,255,255,0.45)" strokeWidth="1.5" />
+        {/* Traves laterais com rede sutil */}
+        <path d="M6 88 V34 H28 V88" fill="rgba(255,255,255,0.08)" stroke="none" />
+        <path d="M6 88 V34 H28" fill="none" stroke="#f8fafc" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M274 88 V34 H252 V88" fill="rgba(255,255,255,0.08)" stroke="none" />
+        <path d="M274 88 V34 H252" fill="none" stroke="#f8fafc" strokeWidth="4" strokeLinejoin="round" />
+        {/* Detalhe de gelo (cristais & brilho ciano no lado direito) */}
+        <g transform="translate(226,48)" opacity="0.95">
+          <line x1="-8" y1="0" x2="8" y2="0" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" />
+          <line x1="0" y1="-8" x2="0" y2="8" stroke="#bae6fd" strokeWidth="2" strokeLinecap="round" />
+          <line x1="-5.5" y1="-5.5" x2="5.5" y2="5.5" stroke="#38bdf8" strokeWidth="1.6" strokeLinecap="round" />
+          <line x1="5.5" y1="-5.5" x2="-5.5" y2="5.5" stroke="#38bdf8" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="0" cy="0" r="2.2" fill="#e0f2fe" />
         </g>
-        {/* Cabeçudinho B */}
-        <g transform="translate(194,64)">
-          <rect x="-10" y="10" width="20" height="14" rx="5" fill="#38bdf8" />
-          <circle cx="0" cy="-4" r="18" fill="#c68e63" stroke="#0f172a" strokeWidth="2.5" />
-          <path d="M-16,-12 Q0,-25 16,-12 Z" fill="#3f2718" />
-          <circle cx="-7" cy="-5" r="2.8" fill="#0f172a" />
-          <rect x="-20" y="18" width="14" height="7" rx="3" fill="#0f172a" />
+        <g transform="translate(210,30) scale(0.65)" opacity="0.85">
+          <polygon points="0,-8 2,-2 8,0 2,2 0,8 -2,2 -8,0 -2,-2" fill="#bae6fd" />
         </g>
-        {/* Bola de fogo no alto */}
-        <path d="M112 36 Q130 22 140 28" stroke="#fb923c" strokeWidth="6" strokeLinecap="round" opacity="0.65" />
-        <circle cx="140" cy="28" r="11" fill="#f8fafc" stroke="#f97316" strokeWidth="3" />
-        <polygon points="140,22 145,26 143,32 137,32 135,26" fill="#0f172a" />
-      </svg>
-    )
-  }
-
-  if (mode === 'dribble_rush') {
-    return (
-      <svg viewBox="0 0 280 120" className="oh-art-svg">
-        <defs>
-          <linearGradient id="fb-dr-bg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0f172a" />
-            <stop offset="22%" stopColor="#14532d" />
-            <stop offset="100%" stopColor="#166534" />
-          </linearGradient>
-        </defs>
-        <rect width="280" height="120" fill="url(#fb-dr-bg)" />
-        {/* Gol no topo */}
-        <path d="M92 34 V12 H188 V34" fill="rgba(255,255,255,0.08)" stroke="#f8fafc" strokeWidth="4" />
-        <rect x="46" y="34" width="188" height="58" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="2" />
-        {/* Trilha de arrancada */}
-        <path d="M116 104 Q168 78 134 52" fill="none" stroke="#a78bfa" strokeWidth="5" strokeDasharray="6 5" strokeLinecap="round" />
-        {/* Defensor tentando dar bote */}
-        <g transform="translate(166,64)">
-          <circle r="11" fill="#ef4444" stroke="#ffffff" strokeWidth="2.5" />
-          <text y="3.5" textAnchor="middle" fill="#fff" fontSize="9" fontWeight="900">4</text>
+        <circle cx="240" cy="36" r="2.2" fill="#7dd3fc" opacity="0.9" />
+        {/* Sombras dos jogadores */}
+        <ellipse cx="86" cy="94" rx="18" ry="4.5" fill="rgba(0,0,0,0.38)" />
+        <ellipse cx="194" cy="93" rx="18" ry="4.5" fill="rgba(0,0,0,0.38)" />
+        {/* Cabeçudinho A (expressivo, pulando para chutar) */}
+        <g transform="translate(86,65) rotate(-5)">
+          <rect x="-11" y="10" width="22" height="15" rx="5.5" fill="#facc15" stroke="#0f172a" strokeWidth="2" />
+          <text x="0" y="21" textAnchor="middle" fill="#0f172a" fontSize="8.5" fontWeight="900">10</text>
+          <circle cx="0" cy="-5" r="20" fill="#f2c097" stroke="#0f172a" strokeWidth="2.5" />
+          <path d="M-19,-11 Q-8,-28 6,-24 Q16,-22 19,-10 Q6,-18 -19,-11 Z" fill="#1e293b" />
+          {/* Olho animado + sobrancelha determinada */}
+          <ellipse cx="7.5" cy="-5" rx="4.2" ry="4.6" fill="#ffffff" stroke="#0f172a" strokeWidth="1.2" />
+          <circle cx="9" cy="-5" r="2.3" fill="#0f172a" />
+          <circle cx="9.8" cy="-6" r="0.8" fill="#ffffff" />
+          <line x1="2" y1="-12" x2="12" y2="-9" stroke="#0f172a" strokeWidth="2.4" strokeLinecap="round" />
+          {/* Sorriso competitivo */}
+          <path d="M4,4 Q10,8 14,2" fill="#ffffff" stroke="#0f172a" strokeWidth="1.6" strokeLinecap="round" />
+          {/* Chuteira levantada */}
+          <rect x="6" y="20" width="16" height="8" rx="3.5" fill="#0f172a" stroke="#facc15" strokeWidth="1.2" />
         </g>
-        {/* Atacante com a bola */}
-        <g transform="translate(122,92)">
-          <circle r="12" fill="#facc15" stroke="#0f172a" strokeWidth="2.5" />
-          <text y="3.5" textAnchor="middle" fill="#0f172a" fontSize="9" fontWeight="900">10</text>
+        {/* Cabeçudinho B (expressivo, focado na defesa) */}
+        <g transform="translate(194,63) rotate(5)">
+          <rect x="-11" y="10" width="22" height="15" rx="5.5" fill="#38bdf8" stroke="#0f172a" strokeWidth="2" />
+          <text x="0" y="21" textAnchor="middle" fill="#0f172a" fontSize="8.5" fontWeight="900">9</text>
+          <circle cx="0" cy="-5" r="20" fill="#c68e63" stroke="#0f172a" strokeWidth="2.5" />
+          <path d="M-19,-11 Q-6,-27 10,-23 Q18,-20 19,-10 Q4,-16 -19,-11 Z" fill="#3f2718" />
+          {/* Olho + sobrancelha focada */}
+          <ellipse cx="-7.5" cy="-5" rx="4.2" ry="4.6" fill="#ffffff" stroke="#0f172a" strokeWidth="1.2" />
+          <circle cx="-9" cy="-5" r="2.3" fill="#0f172a" />
+          <circle cx="-8.2" cy="-6" r="0.8" fill="#ffffff" />
+          <line x1="-2" y1="-12" x2="-12" y2="-9" stroke="#0f172a" strokeWidth="2.4" strokeLinecap="round" />
+          {/* Expressão surpresa/concentrada */}
+          <ellipse cx="-9" cy="4.5" rx="3.4" ry="2.6" fill="#0f172a" />
+          {/* Chuteira */}
+          <rect x="-22" y="20" width="16" height="8" rx="3.5" fill="#0f172a" stroke="#7dd3fc" strokeWidth="1.2" />
         </g>
-        <circle cx="136" cy="78" r="7" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.8" />
-        {/* Goleiro */}
-        <rect x="128" y="26" width="24" height="10" rx="5" fill="#84cc16" stroke="#0f172a" strokeWidth="1.8" />
+        {/* Bola cometa de fogo */}
+        <path d="M88 46 Q114 26 142 29 Q120 42 94 52 Z" fill="url(#fb-hb-fire)" />
+        <path d="M98 40 Q120 26 138 28" fill="none" stroke="#fef08a" strokeWidth="2.6" strokeLinecap="round" opacity="0.9" />
+        <circle cx="143" cy="30" r="22" fill="url(#fb-hb-ball-glow)" />
+        <circle cx="143" cy="30" r="11.5" fill="#f8fafc" stroke="#f97316" strokeWidth="3" />
+        <polygon points="143,23.5 148.5,27.5 146.5,34 139.5,34 137.5,27.5" fill="#0f172a" />
+        {/* Faíscas do cometa */}
+        <circle cx="109" cy="31" r="2" fill="#fde047" />
+        <circle cx="122" cy="42" r="1.8" fill="#fb923c" />
+        <circle cx="102" cy="48" r="1.5" fill="#facc15" opacity="0.85" />
       </svg>
     )
   }

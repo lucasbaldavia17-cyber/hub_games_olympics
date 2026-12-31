@@ -19,7 +19,6 @@ import { OnlinePenaltyMatch } from '../games/football/online/OnlinePenaltyMatch'
 import { OnlineButtonSoccerMatch } from '../games/football/online/OnlineButtonSoccerMatch'
 import { OnlineScoreHeroMatch } from '../games/football/online/OnlineScoreHeroMatch'
 import { OnlineHeadBallMatch } from '../games/football/online/OnlineHeadBallMatch'
-import { OnlineDribbleRushMatch } from '../games/football/online/OnlineDribbleRushMatch'
 import { FencingOnlineMatch } from '../games/fencing/FencingOnlineMatch'
 import {
   clearSavedOnlineRoom,
@@ -37,8 +36,6 @@ import {
   type ButtonSoccerGoalEvent,
   type ButtonSoccerPower,
   type ButtonSoccerShotEvent,
-  type DribbleRushInputPayload,
-  type DribbleRushMatchState,
   type FencingOnlineAction,
   type FencingOnlineClash,
   type FencingWindupEvent,
@@ -164,9 +161,8 @@ export function OnlineArena({
   const [shProgressMap, setShProgressMap] = useState<Record<string, ScoreHeroPlayerProgress>>({})
   const [shStageSummary, setShStageSummary] = useState<ScoreHeroStageSummary | null>(null)
 
-  // Eventos em tempo real de Cabeçudinhos 2D e Drible & Arrancada
+  // Eventos em tempo real de Cabeçudinhos 2D
   const [hbState, setHbState] = useState<HeadBallMatchState | null>(null)
-  const [drState, setDrState] = useState<DribbleRushMatchState | null>(null)
 
   // Eventos em tempo real da Esgrima Olímpica
   const [feLivePos, setFeLivePos] = useState<{ xA: number; xB: number } | null>(null)
@@ -251,7 +247,6 @@ export function OnlineArena({
         setShProgressMap({})
         setShStageSummary(null)
         setHbState(null)
-        setDrState(null)
         setFeLivePos(null)
         setFeWindup(null)
         setFeClash(null)
@@ -313,9 +308,6 @@ export function OnlineArena({
     const onHbState = (state: HeadBallMatchState) => {
       setHbState(state)
     }
-    const onDrState = (state: DribbleRushMatchState) => {
-      setDrState(state)
-    }
     const onFePos = (p: { xA: number; xB: number }) => {
       setFeLivePos(p)
     }
@@ -371,7 +363,6 @@ export function OnlineArena({
     socket.on('sh:progress', onShProgress)
     socket.on('sh:stage_result', onShStageResult)
     socket.on('hb:state', onHbState)
-    socket.on('dr:state', onDrState)
     socket.on('fe:pos', onFePos)
     socket.on('fe:windup', onFeWindup)
     socket.on('fe:clash', onFeClash)
@@ -398,7 +389,6 @@ export function OnlineArena({
       socket.off('sh:progress', onShProgress)
       socket.off('sh:stage_result', onShStageResult)
       socket.off('hb:state', onHbState)
-      socket.off('dr:state', onDrState)
       socket.off('fe:pos', onFePos)
       socket.off('fe:windup', onFeWindup)
       socket.off('fe:clash', onFeClash)
@@ -539,7 +529,6 @@ export function OnlineArena({
     setShProgressMap({})
     setShStageSummary(null)
     setHbState(null)
-    setDrState(null)
     setFeLivePos(null)
     setFeWindup(null)
     setFeClash(null)
@@ -658,10 +647,6 @@ export function OnlineArena({
     getMultiplayerSocket().emit('hb:power', { power })
   }, [])
 
-  const handleDrInput = useCallback((payload: DribbleRushInputPayload) => {
-    getMultiplayerSocket().emit('dr:input', payload)
-  }, [])
-
   const handleRematch = useCallback((returnToLobby: boolean) => {
     getMultiplayerSocket().emit('room:rematch', { returnToLobby })
   }, [])
@@ -765,21 +750,6 @@ export function OnlineArena({
           onToggleMute={onToggleMute}
           onInput={handleHbInput}
           onPower={handleHbPower}
-          onRematch={handleRematch}
-          onLeave={handleLeaveRoom}
-        />
-      )
-    }
-
-    if (room.footballMode === 'dribble_rush') {
-      return (
-        <OnlineDribbleRushMatch
-          room={room}
-          myId={clientId}
-          muted={muted}
-          drState={drState}
-          onToggleMute={onToggleMute}
-          onInput={handleDrInput}
           onRematch={handleRematch}
           onLeave={handleLeaveRoom}
         />
@@ -1119,7 +1089,7 @@ export function OnlineArena({
           </h1>
           <p>
             {isFootballOnly
-              ? 'Escolha um dos 6 modos de futebol, crie sua sala e desafie amigos em 1×1 ou 2×2!'
+              ? 'Escolha um dos 5 modos de futebol, crie sua sala e desafie amigos em 1×1 ou 2×2!'
               : 'Crie uma sala, gere o link de convite e enfrente amigos em tempo real no PC ou celular!'}
           </p>
         </div>

@@ -77,8 +77,7 @@ function loadSavedFootballMode(): FootballModeId {
       raw === 'penalties' ||
       raw === 'button_soccer' ||
       raw === 'score_hero' ||
-      raw === 'head_ball' ||
-      raw === 'dribble_rush'
+      raw === 'head_ball'
     ) {
       return raw
     }

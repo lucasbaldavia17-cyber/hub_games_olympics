@@ -86,19 +86,10 @@ const FOOTBALL_CARDS: FootballCardDef[] = [
     badgeType: 'new',
   },
   {
-    id: 'dribble_rush',
-    title: 'Drible & Arrancada',
-    subtitle: 'Estilo Soccer Skills: arraste, dê finta no rival e marque no gol!',
-    cat: '1×1 • Ação',
-    accent: '#a78bfa',
-    badge: 'NOVO',
-    badgeType: 'new',
-  },
-  {
     id: 'online',
     title: 'Arena Online Futebol',
-    subtitle: '1×1 e 2×2 • Todos os 6 modos de futebol em tempo real!',
-    cat: '6 Modos • Online',
+    subtitle: '1×1 e 2×2 • Todos os 5 modos de futebol em tempo real!',
+    cat: '5 Modos • Online',
     accent: '#4ade80',
     badge: 'ONLINE',
     badgeType: 'online',
@@ -258,7 +249,7 @@ export function OlympicHub({
             }}
           >
             ⚽ Futebol
-            <span className="oh-tab-count">8 MODOS</span>
+            <span className="oh-tab-count">7 MODOS</span>
           </button>
         </nav>
       </section>

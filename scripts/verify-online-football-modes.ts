@@ -55,7 +55,7 @@ async function setupTwoPlayerRoom(
   b: Socket,
   idA: string,
   idB: string,
-  footballMode: 'freekicks' | 'penalties' | 'button_soccer' | 'score_hero' | 'head_ball' | 'dribble_rush',
+  footballMode: 'freekicks' | 'penalties' | 'button_soccer' | 'score_hero' | 'head_ball',
   roundsPerTeam?: number
 ) {
   const created = await emitAck<{ ok: boolean; room?: any; error?: string }>(a, 'room:create', {
@@ -388,24 +388,7 @@ async function run() {
       console.log('✓ [E2E] Cabeçudinhos 2D Online: 30Hz ao vivo + movimento + Gol Gigante OK!')
     }
 
-    // 6. Teste E2E: Drible & Arrancada Online (tempo real 30Hz + finta + chute!)
-    {
-      await setupTwoPlayerRoom(a, b, idA, idB, 'dribble_rush', 3)
-      const drStart = await emitAck<{ ok: boolean; room?: any; error?: string }>(a, 'room:start_match')
-      assert.equal(drStart.ok, true, `dr start failed: ${drStart.error}`)
-      const drTick1 = await waitForEvent<any>(a, 'dr:state', 4000)
-      assert.equal(drTick1.attackingTeam, 'A')
-      assert.equal(drTick1.players.length, 2)
-      const startY = drTick1.ball.y
-      a.emit('dr:input', { dx: 0, dy: -1, dash: true, shoot: false })
-      await new Promise((r) => setTimeout(r, 220))
-      a.emit('dr:input', { dx: 0, dy: -1, dash: false, shoot: true })
-      const drTick2 = await waitForEvent<any>(b, 'dr:state', 2500)
-      assert.ok(drTick2.ball.y < startY, 'Atacante e bola deveriam avançar em direção ao gol')
-      console.log(`✓ [E2E] Drible & Arrancada Online: 30Hz ao vivo + finta + chute (${Math.round(startY)}→${Math.round(drTick2.ball.y)})!`)
-    }
-
-    console.log('\n🎉 TODOS OS 6 MODOS ONLINE DE FUTEBOL PASSARAM 100%!')
+    console.log('\n🎉 TODOS OS 5 MODOS ONLINE DE FUTEBOL PASSARAM 100%!')
   } finally {
     a.close()
     b.close()

@@ -6,7 +6,6 @@ import { HudOverlay } from './components/HudOverlay'
 import { PenaltyShootoutMode } from './components/PenaltyShootoutMode'
 import { ScoreHeroMode } from './components/ScoreHeroMode'
 import { HeadBallMode } from './components/HeadBallMode'
-import { DribbleRushMode } from './components/DribbleRushMode'
 import type { GameEngine } from './game/engine'
 import type { ControlMode, GameMode, GameSnapshot, KickType, PracticeSettings } from './game/types'
 import type { Country, FootballModeId, MedalType } from '../../shared/types'
@@ -166,18 +165,6 @@ export function FootballGame({
   if (mode === 'head_ball') {
     return (
       <HeadBallMode
-        country={country}
-        muted={muted}
-        onToggleMute={onToggleMute}
-        onBackToFootball={onBackToHub}
-        onFinishScore={(score) => onRecordResult(score)}
-      />
-    )
-  }
-
-  if (mode === 'dribble_rush') {
-    return (
-      <DribbleRushMode
         country={country}
         muted={muted}
         onToggleMute={onToggleMute}

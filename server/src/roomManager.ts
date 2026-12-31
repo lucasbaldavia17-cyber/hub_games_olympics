@@ -4,12 +4,10 @@ import { PenaltyMatchController } from './sports/penaltyHandler.js'
 import { ButtonSoccerMatchController } from './sports/buttonSoccerHandler.js'
 import { ScoreHeroMatchController } from './sports/scoreHeroHandler.js'
 import { HeadBallMatchController } from './sports/headBallHandler.js'
-import { DribbleRushMatchController } from './sports/dribbleRushHandler.js'
 import { FencingMatchController } from './sports/fencingHandler.js'
 import { ONLINE_SPORTS } from './sports/registry.js'
 import type {
   ButtonSoccerPower,
-  DribbleRushInputPayload,
   FencingOnlineAction,
   FootballResolvePayload,
   FootballShotPayload,
@@ -32,7 +30,6 @@ const VALID_FOOTBALL_MODES: OnlineFootballMode[] = [
   'button_soccer',
   'score_hero',
   'head_ball',
-  'dribble_rush',
 ]
 
 function sanitizeFootballMode(raw: unknown): OnlineFootballMode {
@@ -99,7 +96,6 @@ export class RoomManager {
   private buttonSoccer: ButtonSoccerMatchController
   private scoreHero: ScoreHeroMatchController
   private headBall: HeadBallMatchController
-  private dribbleRush: DribbleRushMatchController
   private fencing: FencingMatchController
 
   constructor(io: Server) {
@@ -109,7 +105,6 @@ export class RoomManager {
     this.buttonSoccer = new ButtonSoccerMatchController(io, (r) => this.toSnapshot(r))
     this.scoreHero = new ScoreHeroMatchController(io, (r) => this.toSnapshot(r))
     this.headBall = new HeadBallMatchController(io, (r) => this.toSnapshot(r))
-    this.dribbleRush = new DribbleRushMatchController(io, (r) => this.toSnapshot(r))
     this.fencing = new FencingMatchController(io, (r) => this.toSnapshot(r))
   }
 
@@ -119,7 +114,6 @@ export class RoomManager {
     this.buttonSoccer.clearTimers(room)
     this.scoreHero.clearTimers(room)
     this.headBall.clearTimers(room)
-    this.dribbleRush.clearTimers(room)
     this.fencing.clearTimers(room)
     if (room.realtimeTickTimer) {
       clearInterval(room.realtimeTickTimer)
@@ -144,9 +138,6 @@ export class RoomManager {
         break
       case 'head_ball':
         this.headBall.startMatch(room)
-        break
-      case 'dribble_rush':
-        this.dribbleRush.startMatch(room)
         break
       case 'freekicks':
       default:
@@ -232,19 +223,6 @@ export class RoomManager {
             ...room.headBallMatch,
             ball: { ...room.headBallMatch.ball },
             players: room.headBallMatch.players.map((p) => ({ ...p })),
-          }
-        : null,
-      dribbleRushMatch: room.dribbleRushMatch
-        ? {
-            ...room.dribbleRushMatch,
-            historyA: [...room.dribbleRushMatch.historyA],
-            historyB: [...room.dribbleRushMatch.historyB],
-            keeper: { ...room.dribbleRushMatch.keeper },
-            ball: { ...room.dribbleRushMatch.ball },
-            players: room.dribbleRushMatch.players.map((p) => ({ ...p })),
-            lastOutcome: room.dribbleRushMatch.lastOutcome
-              ? { ...room.dribbleRushMatch.lastOutcome }
-              : null,
           }
         : null,
       fencingMatch: room.fencingMatch
@@ -337,7 +315,6 @@ export class RoomManager {
           buttonSoccerMatch: null,
           scoreHeroMatch: null,
           headBallMatch: null,
-          dribbleRushMatch: null,
           fencingMatch: null,
           createdAt: Date.now(),
           shotClockTimer: null,
@@ -601,7 +578,6 @@ export class RoomManager {
           room.buttonSoccerMatch = null
           room.scoreHeroMatch = null
           room.headBallMatch = null
-          room.dribbleRushMatch = null
           room.fencingMatch = null
           room.players = room.players.filter((p) => p.connected)
           room.players.forEach((p) => {
@@ -722,13 +698,6 @@ export class RoomManager {
       if (p === 'fire' || p === 'freeze' || p === 'big_goal') {
         this.headBall.handlePower(ctx.room, ctx.playerId, p)
       }
-    })
-
-    // Eventos específicos de Drible & Arrancada Online
-    socket.on('dr:input', (payload: DribbleRushInputPayload) => {
-      const ctx = this.getSession(socket)
-      if (!ctx || ctx.room.sportId !== 'football' || ctx.room.footballMode !== 'dribble_rush') return
-      this.dribbleRush.handleInput(ctx.room, ctx.playerId, payload)
     })
 
     // Eventos específicos da Esgrima Olímpica

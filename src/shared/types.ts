@@ -9,7 +9,6 @@ export type FootballModeId =
   | 'button_soccer'
   | 'score_hero'
   | 'head_ball'
-  | 'dribble_rush'
 
 export type SportCategory = 'all' | 'field' | 'team'
 

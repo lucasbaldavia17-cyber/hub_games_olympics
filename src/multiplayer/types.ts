@@ -8,7 +8,6 @@ export type OnlineFootballMode =
   | 'button_soccer'
   | 'score_hero'
   | 'head_ball'
-  | 'dribble_rush'
 
 export type RoomMode = '1v1' | '2v2'
 
@@ -468,73 +467,6 @@ export interface HeadBallMatchState {
   seq: number
 }
 
-// === DRIBLE & ARRANCADA ONLINE (SOCCER SKILLS) ===
-export interface DribbleRushInputPayload {
-  dx: number
-  dy: number
-  dash: boolean
-  shoot: boolean
-}
-
-export type DribbleRushOutcome = 'goal' | 'tackle' | 'saved' | 'miss' | 'timeout'
-
-export interface DribbleRushPlayerState {
-  id: string
-  name: string
-  countryCode: string
-  team: TeamId
-  role: 'attacker' | 'defender'
-  x: number
-  y: number
-  vx: number
-  vy: number
-  facingX: number
-  facingY: number
-  dashTimer: number
-  dashCooldown: number
-  tackleTimer: number
-  tackleCooldown: number
-  stunTimer: number
-  hasBall: boolean
-}
-
-export interface DribbleRushMatchState {
-  phase: 'playing' | 'round_result' | 'finished'
-  roundsPerTeam: number
-  roundIndex: number
-  turnNumber: number
-  totalRegularTurns: number
-  isSuddenDeath: boolean
-  attackingTeam: TeamId
-  defendingTeam: TeamId
-  timeLeftMs: number
-  scoreA: number
-  scoreB: number
-  historyA: DribbleRushOutcome[]
-  historyB: DribbleRushOutcome[]
-  keeper: { x: number; y: number; diveDir: number }
-  ball: {
-    x: number
-    y: number
-    vx: number
-    vy: number
-    z: number
-    vz: number
-    rot: number
-    ownerId: string | null
-    shotActive: boolean
-  }
-  players: DribbleRushPlayerState[]
-  lastOutcome: {
-    outcome: DribbleRushOutcome
-    label: string
-    sublabel: string
-    isGoal: boolean
-  } | null
-  winnerTeam: TeamId | null
-  seq: number
-}
-
 export interface RoomSnapshot {
   code: string
   sportId: OnlineSportId
@@ -549,7 +481,6 @@ export interface RoomSnapshot {
   buttonSoccerMatch: ButtonSoccerMatchState | null
   scoreHeroMatch: ScoreHeroMatchState | null
   headBallMatch: HeadBallMatchState | null
-  dribbleRushMatch: DribbleRushMatchState | null
   fencingMatch: FencingMatchState | null
 }
 
@@ -633,19 +564,6 @@ export const ONLINE_FOOTBALL_MODES: OnlineFootballModeMeta[] = [
     allowedRounds: [45, 60, 90],
     defaultRounds: 60,
   },
-  {
-    id: 'dribble_rush',
-    name: 'Drible & Arrancada',
-    shortName: 'Drible',
-    icon: '🏃',
-    accent: '#a78bfa',
-    badge: 'VIRAL',
-    description: 'Ataque vs Defesa ao vivo! Finte o marcador e finalize no canto!',
-    roundsLabel: 'Ataques por time',
-    roundsUnit: 'ataq.',
-    allowedRounds: [3, 5, 7],
-    defaultRounds: 5,
-  },
 ]
 
 export function getOnlineFootballModeMeta(mode: OnlineFootballMode | undefined): OnlineFootballModeMeta {
@@ -655,11 +573,11 @@ export function getOnlineFootballModeMeta(mode: OnlineFootballMode | undefined):
 export const CLIENT_ONLINE_SPORTS: OnlineSportMeta[] = [
   {
     id: 'football',
-    name: 'Arena de Futebol (6 Modos)',
+    name: 'Arena de Futebol (5 Modos)',
     shortName: 'Futebol',
     available: true,
     modes: ['1v1', '2v2'],
-    description: 'Faltas, Pênaltis, Botão, Jogada de Mestre, Cabeçudinhos e Drible!',
+    description: 'Faltas, Pênaltis, Botão, Jogada de Mestre e Cabeçudinhos!',
   },
   {
     id: 'fencing',
