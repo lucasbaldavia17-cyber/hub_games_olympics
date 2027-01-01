@@ -13,6 +13,7 @@ import {
 import { drawHeadBallArena, drawHeadBallBall, drawProHeadBallPlayer } from '../game/headBallRenderer'
 import { HeadBallVfxSystem } from '../game/headBallVfx'
 import { getCountryByCode } from '../../../shared/countries'
+import { LandscapeGuard, trySoftLockLandscape } from '../../../shared/LandscapeGuard'
 import { drawOlympicSky, drawOlympicStands } from '../../../shared/stadiumRenderer'
 import type {
   HeadBallInputPayload,
@@ -63,6 +64,10 @@ export function OnlineHeadBallMatch({
   const matchRef = useRef(match)
   const onInputRef = useRef(onInput)
   const vfxRef = useRef<HeadBallVfxSystem>(new HeadBallVfxSystem())
+
+  useEffect(() => {
+    trySoftLockLandscape()
+  }, [])
   const prevScoreRef = useRef({ a: 0, b: 0 })
   const prevBigGoalRef = useRef<'A' | 'B' | null>(null)
   const visualRef = useRef<{
@@ -185,11 +190,10 @@ export function OnlineHeadBallMatch({
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-      const padTop = 94
-      const padBot = h < 540 ? 96 : 114
-      const scale = Math.min((w - 16) / HB_W, Math.max(0.25, (h - padTop - padBot) / HB_H))
+      const playableH = h <= 560 ? HB_GROUND_Y + 34 : HB_H
+      const scale = Math.min(w / HB_W, Math.max(0.25, h / playableH))
       const ox = (w - HB_W * scale) * 0.5
-      const oy = padTop + (h - padTop - padBot - HB_H * scale) * 0.5
+      const oy = h - playableH * scale
       const sx = vis.shake > 0 ? (Math.random() - 0.5) * vis.shake * 1.4 : 0
       const sy = vis.shake > 0 ? (Math.random() - 0.5) * vis.shake * 1.1 : 0
 
@@ -198,7 +202,7 @@ export function OnlineHeadBallMatch({
       ctx.fillStyle = '#07111f'
       ctx.fillRect(0, 0, w, h)
 
-      const horizonY = Math.max(110, oy + HB_GROUND_Y * scale)
+      const horizonY = Math.max(60, oy + HB_GROUND_Y * scale)
       drawOlympicSky(ctx, w, horizonY, 'night', animTime)
       drawOlympicStands(ctx, w, horizonY, 'night', animTime, 0.5 + vis.goalFlash * 0.5, [
         'ONLINE',
@@ -528,6 +532,7 @@ export function OnlineHeadBallMatch({
           </div>
         </div>
       )}
+      <LandscapeGuard required onExit={onLeave} />
     </div>
   )
 }

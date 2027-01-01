@@ -67,7 +67,12 @@ function detectMobilePortrait(): { isMobileTouch: boolean; isPortrait: boolean }
   return { isMobileTouch, isPortrait }
 }
 
-export function LandscapeGuard() {
+export interface LandscapeGuardProps {
+  required?: boolean
+  onExit?: () => void
+}
+
+export function LandscapeGuard({ required = false, onExit }: LandscapeGuardProps = {}) {
   const [env, setEnv] = useState(detectMobilePortrait)
   const [dismissed, setDismissed] = useState(false)
   const [hint, setHint] = useState('')
@@ -101,7 +106,7 @@ export function LandscapeGuard() {
     setDismissed(false)
   }
 
-  if (dismissed) {
+  if (!required && dismissed) {
     return (
       <button
         type="button"
@@ -115,7 +120,7 @@ export function LandscapeGuard() {
   }
 
   return (
-    <div className="oh-landscape-guard" role="dialog" aria-modal="true" aria-label="Modo horizontal recomendado">
+    <div className="oh-landscape-guard" role="dialog" aria-modal="true" aria-label="Modo horizontal obrigatório">
       <div className="oh-landscape-card">
         <div className="oh-landscape-phone-wrap" aria-hidden="true">
           <div className="oh-landscape-phone">
@@ -124,19 +129,29 @@ export function LandscapeGuard() {
         </div>
         <h2 className="oh-landscape-title">Gire o celular para a horizontal</h2>
         <p className="oh-landscape-sub">
-          O Hub Olímpico funciona melhor na horizontal — campo maior, controles confortáveis e visão completa!
+          {required
+            ? 'O modo Cabeçudinhos 2D exige a tela na horizontal para melhor controle e visão completa do campo.'
+            : 'O Hub Olímpico funciona melhor na horizontal — campo maior, controles confortáveis e visão completa!'}
         </p>
         {hint && <p className="oh-landscape-hint">{hint}</p>}
         <button type="button" className="oh-primary-btn oh-landscape-cta" onClick={handleActivate}>
-          Ativar Modo Horizontal
+          📱 Ativar Tela Cheia Horizontal
         </button>
-        <button
-          type="button"
-          className="oh-landscape-dismiss"
-          onClick={() => setDismissed(true)}
-        >
-          Continuar na vertical
-        </button>
+        {required ? (
+          onExit && (
+            <button type="button" className="oh-landscape-dismiss" onClick={onExit}>
+              ← Voltar
+            </button>
+          )
+        ) : (
+          <button
+            type="button"
+            className="oh-landscape-dismiss"
+            onClick={() => setDismissed(true)}
+          >
+            Continuar na vertical
+          </button>
+        )}
       </div>
     </div>
   )

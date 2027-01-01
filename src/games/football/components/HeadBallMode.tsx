@@ -20,6 +20,7 @@ import { drawHeadBallArena, drawHeadBallBall, drawProHeadBallPlayer } from '../g
 import { HeadBallVfxSystem } from '../game/headBallVfx'
 import { CountryFlag } from '../../../shared/CountryFlag'
 import { COUNTRIES } from '../../../shared/countries'
+import { LandscapeGuard, requestLandscapeMode, trySoftLockLandscape } from '../../../shared/LandscapeGuard'
 import { drawOlympicSky, drawOlympicStands } from '../../../shared/stadiumRenderer'
 import type { Country } from '../../../shared/types'
 
@@ -84,6 +85,10 @@ export function HeadBallMode({
   const toastTimerRef = useRef<number | null>(null)
   const vfxRef = useRef<HeadBallVfxSystem>(new HeadBallVfxSystem())
 
+  useEffect(() => {
+    trySoftLockLandscape()
+  }, [])
+
   const showToast = useCallback((txt: string) => {
     setPowerToast(txt)
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
@@ -136,6 +141,12 @@ export function HeadBallMode({
   const startGame = useCallback(() => {
     soundEngine.unlock()
     soundEngine.playWhistle()
+    const isMobileTouch =
+      (window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0) &&
+      Math.min(window.innerWidth, window.innerHeight) <= 760
+    if (isMobileTouch) {
+      void requestLandscapeMode()
+    }
     reportedRef.current = false
     setRival(forcedRival ?? pickRival(country.code))
     const st = stRef.current
@@ -382,12 +393,11 @@ export function HeadBallMode({
         a.wasFrozen = isFrozen
       }
 
-      // === RENDERIZAÇÃO (LIMPEZA TOTAL PARA ZERO RASTRO FANTASMA) ===
-      const padTop = 64
-      const padBot = h < 540 ? 96 : 114
-      const scale = Math.min((w - 16) / HB_W, Math.max(0.25, (h - padTop - padBot) / HB_H))
+      // === RENDERIZAÇÃO TELA CHEIA REAL (ZERO BORDAS MORTAS) ===
+      const playableH = h <= 560 ? HB_GROUND_Y + 34 : HB_H
+      const scale = Math.min(w / HB_W, Math.max(0.25, h / playableH))
       const ox = (w - HB_W * scale) * 0.5
-      const oy = padTop + (h - padTop - padBot - HB_H * scale) * 0.5
+      const oy = h - playableH * scale
       const sx = st.shake > 0 ? (Math.random() - 0.5) * st.shake * 1.4 : 0
       const sy = st.shake > 0 ? (Math.random() - 0.5) * st.shake * 1.1 : 0
 
@@ -395,7 +405,7 @@ export function HeadBallMode({
       ctx.fillStyle = '#07111f'
       ctx.fillRect(0, 0, w, h)
 
-      const horizonY = Math.max(110, oy + HB_GROUND_Y * scale)
+      const horizonY = Math.max(60, oy + HB_GROUND_Y * scale)
       drawOlympicSky(ctx, w, horizonY, 'night', st.time)
       drawOlympicStands(ctx, w, horizonY, 'night', st.time, 0.45 + st.goalFlash * 0.5, [
         'HEAD BALL',
@@ -660,6 +670,7 @@ export function HeadBallMode({
           </div>
         </div>
       )}
+      <LandscapeGuard required onExit={onBackToFootball} />
     </div>
   )
 }

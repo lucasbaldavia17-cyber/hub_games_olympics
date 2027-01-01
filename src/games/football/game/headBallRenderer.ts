@@ -131,9 +131,9 @@ function drawLedPerimeterBoard(
 
   ctx.save()
 
-  // Suporte metálico atrás do painel LED
+  // Suporte metálico atrás do painel LED (estendido para telas ultrawide)
   ctx.fillStyle = '#0f172a'
-  ctx.fillRect(-16, boardY - 5, HB_W + 32, boardH + 8)
+  ctx.fillRect(-360, boardY - 5, HB_W + 720, boardH + 8)
 
   // Fundo digital do LED
   const bgGrad = ctx.createLinearGradient(0, boardY, 0, HB_GROUND_Y)
@@ -147,7 +147,7 @@ function drawLedPerimeterBoard(
     bgGrad.addColorStop(1, '#040b16')
   }
   ctx.fillStyle = bgGrad
-  ctx.fillRect(0, boardY, HB_W, boardH)
+  ctx.fillRect(-360, boardY, HB_W + 720, boardH)
 
   // Recorte para o brilho rolante e micro-grade LED
   ctx.save()
@@ -229,16 +229,16 @@ function drawLedPerimeterBoard(
   railGrad.addColorStop(0.5, '#cbd5e1')
   railGrad.addColorStop(1, '#1e293b')
   ctx.fillStyle = railGrad
-  ctx.fillRect(-16, boardY - 4, HB_W + 32, 5)
+  ctx.fillRect(-360, boardY - 4, HB_W + 720, 5)
 
   // Filete LED inferior brilhante junto ao gramado
   ctx.fillStyle = flash > 0.05 ? `rgba(250, 204, 21, ${0.55 + flash * 0.45})` : 'rgba(56, 189, 248, 0.5)'
-  ctx.fillRect(0, HB_GROUND_Y - 2, HB_W, 2)
+  ctx.fillRect(-360, HB_GROUND_Y - 2, HB_W + 720, 2)
 
   // Reflexo quente do flash de gol
   if (flash > 0.02) {
     ctx.fillStyle = `rgba(254, 240, 138, ${flash * 0.36})`
-    ctx.fillRect(0, boardY - 4, HB_W, boardH + 4)
+    ctx.fillRect(-360, boardY - 4, HB_W + 720, boardH + 4)
   }
 
   ctx.restore()
@@ -258,14 +258,14 @@ function draw25DPitchTurf(
 
   ctx.save()
 
-  // Base esmeralda profunda com gradiente de iluminação de estádio
+  // Base esmeralda profunda com gradiente de iluminação de estádio (estendida para telas ultrawide)
   const baseGrad = ctx.createLinearGradient(0, turfTop, 0, turfBottom)
   baseGrad.addColorStop(0, '#16a34a')
   baseGrad.addColorStop(0.28, '#15803d')
   baseGrad.addColorStop(0.76, '#14532d')
   baseGrad.addColorStop(1, '#0b321d')
   ctx.fillStyle = baseGrad
-  ctx.fillRect(-40, turfTop, HB_W + 80, turfH)
+  ctx.fillRect(-360, turfTop, HB_W + 720, turfH + 140)
 
   // Faixas alternadas de corte do gramado (ligeira perspectiva 2.5D)
   for (let i = 0; i < stripes; i++) {
@@ -315,7 +315,7 @@ function draw25DPitchTurf(
 
   // Bordas brancas da linha de fundo / lateral superior
   ctx.fillStyle = 'rgba(15, 23, 42, 0.24)'
-  ctx.fillRect(-24, turfTop + 3, HB_W + 48, 5)
+  ctx.fillRect(-360, turfTop + 3, HB_W + 720, 5)
 
   ctx.strokeStyle = 'rgba(248, 250, 252, 0.9)'
   ctx.lineWidth = 3.5
