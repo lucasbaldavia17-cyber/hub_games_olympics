@@ -1168,26 +1168,27 @@ body,
 .hb-dpad,
 .hb-actions {
   display: flex;
-  gap: 10px;
+  gap: 14px;
   pointer-events: auto;
   touch-action: none;
 }
 
 .hb-touch-btn {
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.36);
+  background: rgba(15, 23, 42, 0.28);
   color: #f8fafc;
   font-family: var(--font-display, system-ui, sans-serif);
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 900;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.22);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
@@ -1195,21 +1196,27 @@ body,
 }
 
 .hb-touch-btn span {
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.04em;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .hb-touch-btn:active,
 .hb-touch-btn.pressed {
-  transform: scale(0.92);
+  transform: scale(0.93);
   background: rgba(56, 189, 248, 0.45);
   border-color: #7dd3fc;
 }
 
 .hb-touch-btn.kick {
-  border-color: rgba(250, 204, 21, 0.65);
-  background: rgba(161, 98, 7, 0.55);
+  border-color: rgba(250, 204, 21, 0.56);
+  background: rgba(234, 179, 8, 0.24);
+}
+
+.hb-touch-btn.kick:active,
+.hb-touch-btn.kick.pressed {
+  background: rgba(250, 204, 21, 0.46);
+  border-color: #fde047;
 }
 
 .hb-power-strip {
@@ -1230,7 +1237,7 @@ body,
   padding: 6px 11px;
   border-radius: 999px;
   border: 1.5px solid rgba(255, 255, 255, 0.22);
-  background: rgba(15, 23, 42, 0.86);
+  background: rgba(15, 23, 42, 0.46);
   color: #f8fafc;
   font-family: var(--font-display, system-ui, sans-serif);
   font-size: 11.5px;
@@ -1239,7 +1246,7 @@ body,
   align-items: center;
   gap: 4px;
   cursor: pointer;
-  backdrop-filter: blur(8px);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
   transition: transform 0.14s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
 }
 
@@ -1297,9 +1304,9 @@ body,
 
 @media (max-width: 540px) {
   .hb-touch-btn {
-    width: 56px;
-    height: 56px;
-    font-size: 18px;
+    width: 68px;
+    height: 68px;
+    font-size: 20px;
   }
   .hb-power-strip {
     bottom: max(74px, calc(env(safe-area-inset-bottom, 0px) + 68px));
@@ -1854,21 +1861,30 @@ body,
     padding: 4px 11px;
   }
   .hb-controls-bar {
-    bottom: 6px;
+    bottom: max(10px, var(--sab));
+    padding: 0 max(16px, var(--sar)) 0 max(16px, var(--sal));
+  }
+  .hb-dpad,
+  .hb-actions {
+    gap: 14px;
   }
   .hb-touch-btn {
-    width: 52px;
-    height: 52px;
-    font-size: 16px;
-    background: rgba(15, 23, 42, 0.54);
+    width: 74px;
+    height: 74px;
+    font-size: 22px;
+    background: rgba(15, 23, 42, 0.26);
+  }
+  .hb-touch-btn.kick {
+    background: rgba(234, 179, 8, 0.24);
   }
   .hb-power-strip {
-    bottom: 8px;
-    gap: 6px;
+    bottom: max(12px, var(--sab));
+    gap: 7px;
   }
   .hb-pw-btn {
-    padding: 5px 10px;
-    font-size: 10.5px;
+    padding: 7px 12px;
+    font-size: 11px;
+    background: rgba(15, 23, 42, 0.44);
   }
   .wc-countries-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
