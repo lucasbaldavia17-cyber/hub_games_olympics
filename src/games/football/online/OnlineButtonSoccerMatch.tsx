@@ -262,9 +262,10 @@ export function OnlineButtonSoccerMatch({
 
   const computeTransform = (w: number, h: number): BoardTransform => {
     const rotated = h > w * 1.04
-    const padX = rotated ? 16 : 32
-    const padTop = rotated ? 108 : 100
-    const padBot = rotated ? 86 : 82
+    const compact = !rotated && h <= 520
+    const padX = rotated ? 16 : compact ? 16 : 32
+    const padTop = rotated ? 108 : compact ? 64 : 100
+    const padBot = rotated ? 86 : compact ? 48 : 82
     const availW = Math.max(200, w - padX * 2)
     const availH = Math.max(200, h - padTop - padBot)
     const fullW = PITCH_W + GOAL_DEPTH * 2

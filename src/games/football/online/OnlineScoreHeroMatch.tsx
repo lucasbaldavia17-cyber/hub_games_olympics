@@ -234,8 +234,8 @@ export function OnlineScoreHeroMatch({
 
   const computeTransform = (w: number, h: number): FieldTransform => {
     const padX = w < 640 ? 10 : 24
-    const padTop = w < 640 ? 132 : 122
-    const padBot = w < 640 ? 52 : 52
+    const padTop = h <= 520 ? 64 : w < 640 ? 132 : 122
+    const padBot = h <= 520 ? 34 : w < 640 ? 52 : 52
     const scale = Math.min((w - padX * 2) / FIELD_W, (h - padTop - padBot) / FIELD_H)
     const ox = (w - FIELD_W * scale) * 0.5
     const oy = padTop + (h - padTop - padBot - FIELD_H * scale) * 0.5

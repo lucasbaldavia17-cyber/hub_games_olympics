@@ -1,0 +1,9 @@
+{
+  "name": "Hub Olímpico — Futebol & Atletismo",
+  "short_name": "Hub Olímpico",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#040712",
+  "theme_color": "#040712"
+}

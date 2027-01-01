@@ -915,7 +915,7 @@
   }
 }
 
-@media (max-height: 500px) {
+@media (max-height: 520px) {
   .on-top-stack { top: 4px; gap: 3px; }
   .on-scoreboard { padding: 3px 10px; }
   .on-sb-score { font-size: 18px; }
@@ -926,6 +926,17 @@
   .on-kicker-dock .mk-kicks-dock { padding-top: 8px; gap: 5px; }
   .on-kicker-dock .mk-kick-btn { padding: 4px 8px; min-width: 0; }
   .on-gk-hint { bottom: 4px; padding: 3px 10px; font-size: 10px; }
+  .on-pen-controls { bottom: 5px; gap: 4px; }
+  .on-pen-style-btn { padding: 5px 6px; font-size: 11px; }
+  .on-pen-power-box { padding: 7px 10px; gap: 6px; }
+  .on-sh-live-bar { gap: 4px; }
+  .on-sh-chip { padding: 2px 8px; font-size: 10px; }
+  .on-sh-bottom-bar { bottom: 5px; }
+  .on-podium {
+    padding: 12px 16px;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
 }
 
 /* === ARENA ONLINE EXCLUSIVA DE FUTEBOL & NOVOS MODOS === */

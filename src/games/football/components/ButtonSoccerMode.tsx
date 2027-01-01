@@ -163,9 +163,10 @@ export function ButtonSoccerMode({
 
   const computeTransform = (w: number, h: number): BoardTransform => {
     const rotated = h > w * 1.04
-    const padX = rotated ? 18 : 34
-    const padTop = rotated ? 92 : 76
-    const padBot = rotated ? 86 : 82
+    const compact = !rotated && h <= 520
+    const padX = rotated ? 18 : compact ? 16 : 34
+    const padTop = rotated ? 92 : compact ? 46 : 76
+    const padBot = rotated ? 86 : compact ? 48 : 82
     const availW = Math.max(200, w - padX * 2)
     const availH = Math.max(200, h - padTop - padBot)
     const fullW = PITCH_W + GOAL_DEPTH * 2

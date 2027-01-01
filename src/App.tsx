@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { MedalTableModal } from './components/MedalTableModal'
 import { OlympicHub } from './components/OlympicHub'
 import { JavelinGame } from './games/athletics/javelin/JavelinGame'
@@ -10,6 +10,7 @@ import { loadSavedOnlineRoom } from './multiplayer/socketClient'
 import type { OnlineSportId } from './multiplayer/types'
 import { olympicAudio } from './shared/audio'
 import { getCountryByCode } from './shared/countries'
+import { LandscapeGuard, trySoftLockLandscape } from './shared/LandscapeGuard'
 import { loadOlympicSave, recordSportPerformance, saveOlympicSave } from './shared/olympicStore'
 import type { FootballModeId, HubTab, MedalType, OlympicSave, ResultNotification, SportId } from './shared/types'
 
@@ -153,6 +154,7 @@ export default function App() {
   }, [])
 
   const handleOpenFootballMode = useCallback((mode: FootballModeId) => {
+    trySoftLockLandscape()
     setLastNotification(null)
     saveHubTab('football')
     saveFootballMode(mode)
@@ -179,6 +181,7 @@ export default function App() {
   }, [])
 
   const openOnline = useCallback((sport: OnlineSportId = 'football', scope: 'all' | 'football' = 'all') => {
+    trySoftLockLandscape()
     setOnlineSport(sport)
     setOnlineScope(scope)
     setOnlineArenaOpen(true)
@@ -197,8 +200,9 @@ export default function App() {
     clearRoomFromUrl()
   }, [clearRoomFromUrl])
 
+  let view: ReactNode
   if (onlineArenaOpen) {
-    return (
+    view = (
       <OnlineArena
         country={country}
         muted={save.muted}
@@ -211,10 +215,8 @@ export default function App() {
         onClose={closeOnline}
       />
     )
-  }
-
-  if (activeSport === 'football') {
-    return (
+  } else if (activeSport === 'football') {
+    view = (
       <FootballGame
         mode={activeFootballMode}
         country={country}
@@ -226,10 +228,8 @@ export default function App() {
         onRecordResult={(score, forced) => handleRecordResult('football', score, forced)}
       />
     )
-  }
-
-  if (activeSport === 'fencing') {
-    return (
+  } else if (activeSport === 'fencing') {
+    view = (
       <FencingGame
         country={country}
         muted={save.muted}
@@ -239,10 +239,8 @@ export default function App() {
         onRecordResult={(score, forced) => handleRecordResult('fencing', score, forced)}
       />
     )
-  }
-
-  if (activeSport === 'javelin') {
-    return (
+  } else if (activeSport === 'javelin') {
+    view = (
       <JavelinGame
         country={country}
         muted={save.muted}
@@ -251,10 +249,8 @@ export default function App() {
         onComplete={(dist) => handleRecordResult('javelin', dist)}
       />
     )
-  }
-
-  if (activeSport === 'triple_jump') {
-    return (
+  } else if (activeSport === 'triple_jump') {
+    view = (
       <TripleJumpGame
         country={country}
         muted={save.muted}
@@ -263,28 +259,36 @@ export default function App() {
         onComplete={(d) => handleRecordResult('triple_jump', d)}
       />
     )
+  } else {
+    view = (
+      <>
+        <OlympicHub
+          save={save}
+          activeTab={hubTab}
+          onChangeTab={handleChangeTab}
+          lastNotification={lastNotification}
+          onDismissNotification={() => setLastNotification(null)}
+          onSelectCountry={handleSelectCountry}
+          onOpenSport={(id) => {
+            trySoftLockLandscape()
+            setLastNotification(null)
+            saveActiveSport(id)
+            setActiveSport(id)
+          }}
+          onOpenFootballMode={handleOpenFootballMode}
+          onOpenOnline={openOnline}
+          onOpenMedalTable={() => setMedalTableOpen(true)}
+          onToggleMute={handleToggleMute}
+        />
+        {medalTableOpen && <MedalTableModal save={save} onClose={() => setMedalTableOpen(false)} />}
+      </>
+    )
   }
 
   return (
     <>
-      <OlympicHub
-        save={save}
-        activeTab={hubTab}
-        onChangeTab={handleChangeTab}
-        lastNotification={lastNotification}
-        onDismissNotification={() => setLastNotification(null)}
-        onSelectCountry={handleSelectCountry}
-        onOpenSport={(id) => {
-          setLastNotification(null)
-          saveActiveSport(id)
-          setActiveSport(id)
-        }}
-        onOpenFootballMode={handleOpenFootballMode}
-        onOpenOnline={openOnline}
-        onOpenMedalTable={() => setMedalTableOpen(true)}
-        onToggleMute={handleToggleMute}
-      />
-      {medalTableOpen && <MedalTableModal save={save} onClose={() => setMedalTableOpen(false)} />}
+      {view}
+      <LandscapeGuard />
     </>
   )
 }
